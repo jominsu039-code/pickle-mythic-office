@@ -529,11 +529,11 @@ export function buildArtToy(type, opts = {}) {
   const h = opts.h ?? 2.55;
   const lite = opts.detail === "lite";
   const q = {
-    latheSeg: lite ? 18 : 30,
-    eyeSeg: lite ? 9 : 14,
+    latheSeg: lite ? 24 : 34,
+    eyeSeg: lite ? 12 : 16,
     armSeg: lite ? 6 : 9,
     footSeg: lite ? 6 : 10,
-    capeSeg: lite ? 11 : 20,
+    capeSeg: lite ? 14 : 22,
     ringSeg: lite ? 12 : 24,
   };
 
