@@ -207,6 +207,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
+renderer.info.autoReset = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
@@ -2177,6 +2178,7 @@ function placeSprite(rec, t) {
 
 function animate() {
   timer.update();
+  renderer.info.reset();
   const dt = Math.min(0.05, timer.getDelta());
   const t = timer.getElapsed();
 
