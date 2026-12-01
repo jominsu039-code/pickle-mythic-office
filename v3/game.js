@@ -498,8 +498,8 @@ diag.aniso = MAX_ANISO;
 /* 현재 모드·안전 단계에서 허용되는 픽셀비율 상한 */
 function pixelCap() {
   const m = QUALITY_MODES[QUAL.mode];
-  if (QUAL.stage >= 3) return Math.min(m.cap, 0.85);
-  if (QUAL.stage === 2) return Math.min(m.cap, 1.0);
+  if (QUAL.stage >= 3) return Math.min(m.cap, 0.9);
+  if (QUAL.stage === 2) return Math.min(m.cap, 1.5);   // 직접 렌더에서도 1.5배는 유지 — 흐려지지 않게
   if (QUAL.stage === 1) return Math.min(m.cap, 1.75);
   return m.cap;
 }
@@ -678,7 +678,11 @@ function applyStage(n, why) {
   /* 그림자 on/off 가 바뀔 때만 셰이더를 다시 컴파일한다 (모든 재질 needsUpdate 는 수십 초 걸린다) */
   if (shadowChanged) refreshMaterials();
   if (changed && next > 0) {
-    showDiag(`3D 화면을 그리지 못해 ${STAGES[next]} 모드로 자동 전환했습니다` + (why ? ` · ${why}` : ""), "info");
+    const perf = why && why.startsWith("프레임");
+    const msg = perf
+      ? `화면이 느려 ${STAGES[next]} 모드로 자동 조정했습니다 · ${why} (화질 메뉴에서 되돌릴 수 있어요)`
+      : `3D 화면을 그리지 못해 ${STAGES[next]} 모드로 자동 전환했습니다` + (why ? ` · ${why}` : "");
+    showDiag(msg, perf ? "info" : "info");
   }
 }
 
@@ -778,8 +782,11 @@ function tickSelfCheck() {
   if (now - selfCheck.fpsT >= 2000 && diag.drawn > 30) {
     diag.fps = Math.round(selfCheck.fpsN * 1000 / (now - selfCheck.fpsT));
     selfCheck.fpsT = now; selfCheck.fpsN = 0;
-    if (selfCheck.down < 2 && diag.fps && diag.fps < 20 && diag.stage < 2) {
+    if (diag.fps && diag.fps < 16 && diag.stage < 2) selfCheck.low = (selfCheck.low || 0) + 1;
+    else selfCheck.low = 0;
+    if (selfCheck.down < 2 && selfCheck.low >= 2 && diag.stage < 2) {
       selfCheck.down++;
+      selfCheck.low = 0;
       applyStage(diag.stage + 1, `프레임 ${diag.fps}fps`);
     }
   }
@@ -787,11 +794,15 @@ function tickSelfCheck() {
 
 /* GPU 컨텍스트를 잃으면(검은 화면) 스스로 재연결을 요청하고, 되돌아오면 다시 그린다 */
 let __restoreTimer = 0;
+/* WEBGL_lose_context 확장은 '컨텍스트를 잃기 전'에만 얻을 수 있다.
+   잃은 뒤에 getExtension 하면 null 이라 복구 요청을 못 보낸다 → 미리 잡아 둔다. */
+let __loseExt = null;
+try { __loseExt = renderer.getContext().getExtension("WEBGL_lose_context"); } catch { /* */ }
 function askRestore() {
   try {
     const gl = renderer.getContext();
     if (!gl || !gl.isContextLost()) return;
-    const ext = gl.getExtension("WEBGL_lose_context");
+    const ext = __loseExt || gl.getExtension("WEBGL_lose_context");
     if (ext && ext.restoreContext) ext.restoreContext();
   } catch { /* */ }
 }
