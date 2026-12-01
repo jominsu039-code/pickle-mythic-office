@@ -62,6 +62,12 @@ try:
             }""")
             time.sleep(1.6)
         st = pg.evaluate("window.__sanctum.stats()")
+        try:
+            print("GROUNDCOLOR", pg.evaluate("""() => {
+              let out=null; window.__sanctum.scene.traverse(o=>{ if (!out && o.isMesh && o.material && o.material.color && o.geometry && o.geometry.type==='CylinderGeometry' && o.geometry.parameters.height<5 && o.geometry.parameters.radiusTop>10) out={c:o.material.color.getHexString(), env:o.material.envMapIntensity, rough:o.material.roughness, mat:o.material.type}; });
+              return out; }"""))
+        except Exception as e:
+            print("GROUNDCOLOR err", e)
         print("STATS", json.dumps(st, ensure_ascii=False))
         pg.evaluate("window.__sanctum.stop()")
         time.sleep(0.8)

@@ -297,8 +297,8 @@ const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight)
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-scene.add(new THREE.HemisphereLight(0x8ea2ff, 0x1e1426, 0.34));
-const key = new THREE.DirectionalLight(0xffdca8, 6.2);
+scene.add(new THREE.HemisphereLight(0xb0a6d8, 0x2a1a0e, 0.30));
+const key = new THREE.DirectionalLight(0xffd9a0, 7.4);
 key.position.set(34, 58, 30);
 key.castShadow = true;
 key.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
@@ -352,7 +352,7 @@ const streakList = [];
       pmrem.compileEquirectangularShader();
       const rt = pmrem.fromEquirectangular(tex);
       scene.environment = rt.texture;
-      if ("environmentIntensity" in scene) scene.environmentIntensity = 0.62;
+      if ("environmentIntensity" in scene) scene.environmentIntensity = 0.40;
       tex.dispose();
       pmrem.dispose();
     } catch { /* 실패하면 캔버스 그라디언트 환경맵 유지 */ }
@@ -618,15 +618,22 @@ function buildPlanet(key_, def) {
   g.position.copy(def.pos);
 
   /* 지면 — PBR 노멀·거칠기·AO */
-  const topMat = MATS.ground.clone();
-  topMat.color = new THREE.Color(def.ground).lerp(new THREE.Color(0xffffff), 0.42);
+  /* 지면 — 금빛 판석 (성소는 돌을 깔았다) */
+  const topMat = new THREE.MeshPhysicalMaterial({
+    map: MATS.stone.map, normalMap: MATS.stone.normalMap, roughnessMap: MATS.stone.roughnessMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    color: 0xb98a4e, roughness: 0.92, metalness: 0.0,
+    specularIntensity: 0.16,
+    emissive: 0x2a1808, emissiveIntensity: 0.75,
+    envMapIntensity: 0.12,
+  });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.985, 3.4, 96, 1), topMat);
   top.position.y = -1.7;
   top.receiveShadow = true;
   g.add(top);
   /* 바닥 타일 uv 반복 (지름에 맞춰) */
   for (const t of [topMat.map, topMat.normalMap, topMat.roughnessMap, topMat.aoMap]) {
-    if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(def.r * 0.30, def.r * 0.30); }
+    if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(def.r * 0.85, def.r * 0.85); }
   }
 
   /* 테두리 절벽 (층층이 깎인 단구) */
@@ -1006,8 +1013,8 @@ function makeBridge(pa, pb, lift) {
   const a = PLANETS[pa], b = PLANETS[pb];
   const A = a.pos.clone(), B = b.pos.clone();
   const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize();
-  const start = new THREE.Vector3(A.x + dir.x * a.r * 1.00, a.pos.y + 0.30, A.z + dir.z * a.r * 1.00);
-  const end = new THREE.Vector3(B.x - dir.x * b.r * 1.00, b.pos.y + 0.30, B.z - dir.z * b.r * 1.00);
+  const start = new THREE.Vector3(A.x + dir.x * a.r * 0.90, a.pos.y + 0.30, A.z + dir.z * a.r * 0.90);
+  const end = new THREE.Vector3(B.x - dir.x * b.r * 0.90, b.pos.y + 0.30, B.z - dir.z * b.r * 0.90);
   const m1 = start.clone().lerp(end, 0.34); m1.y += lift;
   const m2 = start.clone().lerp(end, 0.68); m2.y += lift * 0.90;
   const curve = new THREE.CatmullRomCurve3([start, m1, m2, end], false, "catmullrom", 0.40);
@@ -1079,10 +1086,10 @@ function makeBridge(pa, pb, lift) {
   bridges.push(rec);
   return rec;
 }
-makeBridge("sun", "knights", 5.0);
-makeBridge("sun", "art", 4.8);
-makeBridge("knights", "spirit", 5.4);
-makeBridge("art", "spirit", 5.2);
+makeBridge("sun", "knights", 4.3);
+makeBridge("sun", "art", 4.1);
+makeBridge("knights", "spirit", 4.7);
+makeBridge("art", "spirit", 4.5);
 
 /* 네 다리의 조각을 한 번에 병합 — 드로우콜 절약 */
 (function bakeBridges() {

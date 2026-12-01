@@ -130,9 +130,9 @@ function altar(base, mats) {
   /* 회전 아미랄리 링 3겹 — 병합해 한 번에 돌린다 */
   const armGeo = [];
   const ringSpec = [
-    [1.55, 0.030, 0.30, 0.0, 0.0],
-    [1.86, 0.028, -0.42, 0.0, 0.9],
-    [2.16, 0.026, 1.02, 0.9, 0.0],
+    [1.55, 0.055, 0.30, 0.0, 0.0],
+    [1.86, 0.050, -0.42, 0.0, 0.9],
+    [2.16, 0.048, 1.02, 0.9, 0.0],
   ];
   for (const [r, tube, rx, ry, rz] of ringSpec) {
     armGeo.push(put(ring(r, tube, 56), 0, 3.72, 0, rx, ry, rz));
@@ -189,8 +189,8 @@ function altar(base, mats) {
   const l = new THREE.PointLight(0xffd27a, 90, 48, 2);
   l.position.y = 4.4; base.add(l);
   /* 광장에 번지는 따뜻한 빛웅덩이 */
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(15, 48), new THREE.MeshBasicMaterial({
-    map: radialGlowTexture(), transparent: true, opacity: 0.55, depthWrite: false,
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshBasicMaterial({
+    map: radialGlowTexture(), transparent: true, opacity: 0.30, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: 0xffc27a,
   }));
   pool.rotation.x = -Math.PI / 2;
