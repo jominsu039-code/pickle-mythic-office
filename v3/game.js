@@ -993,7 +993,7 @@ function renderHUD() {
   AGENTS.forEach((a) => counts[statusOf(a.id)]++);
   $("#cWork").textContent = counts.working;
   $("#cWait").textContent = counts.waiting;
-  $("#cAway").textContent = counts.away;
+  const awayEl = $("#cAway"); if (awayEl) awayEl.textContent = counts.away;
 
   $("#chatMode").classList.toggle("on", S.chatOn);
   $("#chatMode b").textContent = S.chatOn ? "ON" : "OFF";
