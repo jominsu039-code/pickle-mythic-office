@@ -2257,7 +2257,7 @@ boot();
 
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
-  chars, S, camera, renderer, scene, THREE, dbg: __dbg,
+  chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg,
   freeze: (v) => { S.frozen = !!v; },
   stats: () => ({
     chars: chars.size,
