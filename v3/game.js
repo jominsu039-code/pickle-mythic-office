@@ -200,7 +200,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.42;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070d);
@@ -209,11 +209,11 @@ scene.fog = new THREE.FogExp2(0x05070d, 0.0042);
 const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 900);
 
 /* 조명 */
-scene.add(new THREE.HemisphereLight(0x9fb6ff, 0x1a1330, 0.85));
-const key = new THREE.DirectionalLight(0xffe3ac, 1.5);
+scene.add(new THREE.HemisphereLight(0xa9c0ff, 0x241a3a, 1.25));
+const key = new THREE.DirectionalLight(0xffe3ac, 2.4);
 key.position.set(30, 60, 26);
 scene.add(key);
-const rim = new THREE.DirectionalLight(0x7f9dff, 0.55);
+const rim = new THREE.DirectionalLight(0x8fa8ff, 0.9);
 rim.position.set(-40, 26, -50);
 scene.add(rim);
 
@@ -303,7 +303,7 @@ const GROUND_TEX = groundTexture();
 
 const M = {
   rock: new THREE.MeshStandardMaterial({ color: 0x2b2f45, roughness: 0.95, metalness: 0.05 }),
-  under: new THREE.MeshStandardMaterial({ color: 0x141826, roughness: 1, metalness: 0.06, flatShading: true }),
+  under: new THREE.MeshStandardMaterial({ color: 0x2a2742, roughness: 0.95, metalness: 0.12, flatShading: true }),
   gold: new THREE.MeshStandardMaterial({ color: 0xd9ae5f, roughness: 0.28, metalness: 0.95, emissive: 0x4a3208, emissiveIntensity: 0.6 }),
   goldDim: new THREE.MeshStandardMaterial({ color: 0x9a7838, roughness: 0.5, metalness: 0.8, emissive: 0x2a1d05, emissiveIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0.1 }),
@@ -380,10 +380,8 @@ function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
 function addLamp(parent, x, z, hex = 0xffd28a) {
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.6, 6), M.goldDim);
   p.position.set(x, 0.8, z); parent.add(p);
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), glow(hex, 2.4));
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), glow(hex, 2.8));
   b.position.set(x, 1.75, z); parent.add(b);
-  const l = new THREE.PointLight(hex, 6, 9, 2);
-  l.position.set(x, 1.9, z); parent.add(l);
 }
 
 /* ─────────────────────────────────────────── 시설 */
@@ -422,7 +420,7 @@ function buildFacilities() {
           ring.userData.spin = 0.12 + i * 0.06;
           base.add(ring);
         }
-        const l = new THREE.PointLight(0xffd27a, 16, 22, 2); l.position.y = 3.4; base.add(l);
+        const l = new THREE.PointLight(0xffd27a, 18, 26, 2); l.position.y = 3.4; base.add(l);
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 8), M.goldDim);
@@ -441,7 +439,6 @@ function buildFacilities() {
         spire.position.y = 1.4; base.add(spire);
         const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), glow(0x9ff5cf, 2.6));
         star.position.y = 2.5; base.add(star);
-        const l = new THREE.PointLight(0x34d399, 9, 16, 2); l.position.y = 1.6; base.add(l);
         spotRadius = 3.4;
       }
 
@@ -587,6 +584,31 @@ function buildFacilities() {
   }
 }
 buildFacilities();
+
+/* 행성 표면 장식 (시설 사이사이) */
+function decorate() {
+  const tones = { sun: 0xe2be6c, knights: 0x8fb8e8, art: 0xf0a3c0, spirit: 0xa78bfa };
+  for (const key_ of Object.keys(PLANETS)) {
+    const p = PLANETS[key_], g = planetObjs.get(key_);
+    let placed = 0, guard = 0;
+    while (placed < 12 && guard++ < 260) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = 4 + Math.random() * (p.r * 0.82);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (FACILITIES[key_].some((f) => Math.hypot(f.x - x, f.z - z) < 6.5)) continue;
+      const kind = Math.random();
+      if (kind < 0.45) addTree(g, x, z, 0.8 + Math.random() * 0.9, tones[key_]);
+      else if (kind < 0.75) addLamp(g, x, z, tones[key_]);
+      else {
+        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.35, 0), M.stone);
+        stone.position.set(x, 0.2, z); stone.rotation.set(Math.random(), Math.random(), Math.random());
+        g.add(stone);
+      }
+      placed++;
+    }
+  }
+}
+decorate();
 
 /* ─────────────────────────────────────────── 빛의 다리 */
 const bridges = [];
