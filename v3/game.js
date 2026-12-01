@@ -221,7 +221,7 @@ function camDefaults() {
   return {
     fov: portrait ? 64 : a < 1.3 ? 56 : wide ? 42 : 48,
     pitch: portrait ? 0.52 : wide ? 0.46 : 0.54,
-    dist: portrait ? 58 : wide ? 50 : 46,
+    dist: portrait ? 46 : wide ? 38 : 36,
   };
 }
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 1200);
@@ -729,13 +729,13 @@ function buildPlanet(key_, def) {
   }
 
   /* 테두리 언덕 (지면 바깥쪽만, 걷는 영역은 평평) */
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
-    const rr = def.r * (0.955 + Math.random() * 0.03);
-    const h = 1.2 + Math.random() * 2.2;
-    const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + Math.random() * 1.4, 1), M.rock);
-    mound.position.set(Math.cos(a) * rr, -0.6 + Math.random() * 0.4, Math.sin(a) * rr);
-    mound.scale.set(1.3, h * 0.36, 1.3);
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2 + Math.random() * 0.24;
+    const rr = def.r * (0.95 + Math.random() * 0.03);
+    const h = 0.9 + Math.random() * 1.6;
+    const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1 + Math.random() * 1.0, 1), M.rock);
+    mound.position.set(Math.cos(a) * rr, -1.1 + Math.random() * 0.3, Math.sin(a) * rr);
+    mound.scale.set(1.5, h * 0.32, 1.5);
     mound.rotation.y = Math.random() * 3;
     mound.castShadow = true; mound.receiveShadow = true;
     g.add(mound);
@@ -894,7 +894,7 @@ function buildFacilities() {
       if (f.kind === "fountain") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 48, 1, true), M.gold)).position.y = 0.4;
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.1, 48), M.stone)).position.y = 0.12;
-        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x34d399, 1.5, 0.92));
+        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2fbf8f, 0.85, 0.9));
         water.rotation.x = -Math.PI / 2; water.position.y = 0.62; base.add(water);
         add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.4, 12), M.gold)).position.y = 1.3;
         const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), glow(0x9ff5cf, 2.8));
@@ -1051,6 +1051,20 @@ function buildFacilities() {
         spotRadius = 3.4;
       }
 
+      /* 시설 앞 광장 */
+      const plazaR = spotRadius + 1.4;
+      const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 40), new THREE.MeshStandardMaterial({
+        color: 0x6b6478, roughness: 0.85, metalness: 0.15, envMapIntensity: 0.5,
+      }));
+      plaza.rotation.x = -Math.PI / 2;
+      plaza.position.y = 0.035;
+      plaza.receiveShadow = true;
+      base.add(plaza);
+      const plazaEdge = new THREE.Mesh(new THREE.RingGeometry(plazaR - 0.22, plazaR, 44), M.goldDim);
+      plazaEdge.rotation.x = -Math.PI / 2;
+      plazaEdge.position.y = 0.05;
+      base.add(plazaEdge);
+
       const worldPos = new THREE.Vector3(planet.pos.x + f.x, planet.pos.y, planet.pos.z + f.z);
       facilityWorld.set(`${pid}:${f.id}`, {
         pos: worldPos,
@@ -1059,9 +1073,59 @@ function buildFacilities() {
       });
     }
     scatterProps(pid, planet, group);
+    buildPaths(pid, planet, group);
   }
 }
 buildFacilities();
+
+/* 시설을 잇는 길 + 이끼 */
+function buildPaths(pid, def, g) {
+  const list = FACILITIES[pid];
+  const hub = list.find((f) => f.kind === "altar") || list[0];
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0x7a7288, roughness: 0.9, metalness: 0.1, envMapIntensity: 0.45 });
+  const edgeMat = M.goldDim;
+  for (const f of list) {
+    if (f === hub) continue;
+    const dx = f.x - hub.x, dz = f.z - hub.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 1) continue;
+    const ang = Math.atan2(dx, dz);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(2.0, len - 3), pathMat);
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.z = -ang;
+    road.position.set(hub.x + dx / 2, 0.04, hub.z + dz / 2);
+    road.receiveShadow = true;
+    g.add(road);
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.14, len - 3), edgeMat);
+      edge.rotation.x = -Math.PI / 2;
+      edge.rotation.z = -ang;
+      edge.position.set(hub.x + dx / 2 + Math.cos(ang) * side * 1.05, 0.055, hub.z + dz / 2 - Math.sin(ang) * side * 1.05);
+      g.add(edge);
+    }
+  }
+  /* 이끼 · 꽃 패치 */
+  const mossMat = new THREE.MeshStandardMaterial({ color: 0x3f5a44, roughness: 0.95, metalness: 0.05, emissive: 0x12301f, emissiveIntensity: 0.5 });
+  const bloomMat = new THREE.MeshStandardMaterial({ color: 0xe8c9f0, roughness: 0.6, metalness: 0.1, emissive: 0x6a3f7a, emissiveIntensity: 0.6 });
+  for (let i = 0; i < 22; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = def.r * (0.18 + Math.random() * 0.68);
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    if (FACILITIES[pid].some((f) => Math.hypot(f.x - x, f.z - z) < 5.5)) continue;
+    const patch = new THREE.Mesh(new THREE.CircleGeometry(0.8 + Math.random() * 1.6, 12), mossMat);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(x, 0.028, z);
+    patch.receiveShadow = true;
+    g.add(patch);
+    if (Math.random() > 0.55) {
+      for (let k = 0; k < 3; k++) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), bloomMat);
+        fl.position.set(x + rand(-0.8, 0.8), 0.14, z + rand(-0.8, 0.8));
+        g.add(fl);
+      }
+    }
+  }
+}
 
 /* ─────────────────────────────────────────── 정적 지오메트리 병합 */
 function bakePlanets() {
@@ -1113,10 +1177,10 @@ function makeBridge(pa, pb, lift) {
   const m1 = start.clone().lerp(end, 0.34); m1.y += lift;
   const m2 = start.clone().lerp(end, 0.68); m2.y += lift * 0.92;
   const curve = new THREE.CatmullRomCurve3([start, m1, m2, end], false, "catmullrom", 0.35);
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.52, 8, false),
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.34, 8, false),
     new THREE.MeshStandardMaterial({ color: 0xe2be6c, emissive: 0xa87c2a, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.7, transparent: true, opacity: 0.95 }));
   scene.add(tube);
-  const glowTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 1.05, 8, false),
+  const glowTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.7, 8, false),
     new THREE.MeshBasicMaterial({ color: 0xffd897, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(glowTube);
 
