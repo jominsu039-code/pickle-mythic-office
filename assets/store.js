@@ -453,6 +453,8 @@ function buildTasks({ tasks = [], partner = {} }) {
 /* board 한 줄 → 메시지 또는 메모 */
 function parseBoardRow(r) {
   const body = String(r.body || "");
+  // v3 미니어처 오피스(index.html)가 쓰는 "office3:" 행은 이 화면에서 숨깁니다.
+  if (/^office3:/.test(r.headline || "")) return null;
   if (r.kind === "log" && /^chat:/.test(r.headline || "")) {
     try {
       const o = JSON.parse(body);
@@ -529,7 +531,7 @@ export async function loadAll({ quiet = false } = {}) {
 
   if (sbRes.ok) {
     const { agents, tasks, board, goals } = sbRes.d;
-    const parsed = board.map(parseBoardRow);
+    const parsed = board.map(parseBoardRow).filter(Boolean);
     state.messages = parsed.filter((x) => x.type === "msg");
     state.memos = parsed.filter((x) => x.type === "memo").sort((a, b) => (b.pinned - a.pinned) || (Date.parse(b.at) - Date.parse(a.at)));
     state.goals = goals;

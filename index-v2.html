@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>고대 신화 전략비서실 · Mythic Strategy Office</title>
+<meta name="description" content="조민수 님과 박준아 님의 두 비서가 함께 쓰는 고대 신화 테마 실시간 전략비서실. 회의실 보고방과 2.5D 신전 평면도 오피스." />
+<meta name="theme-color" content="#FBF7EE" />
+<meta property="og:title" content="고대 신화 전략비서실" />
+<meta property="og:description" content="두 비서의 실시간 보고망과 2.5D 신전 평면도 오피스." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FBF7EE'/%3E%3Ccircle cx='32' cy='26' r='19' fill='none' stroke='%23C79C56' stroke-width='1.2' opacity='.55'/%3E%3Ccircle cx='32' cy='26' r='14' fill='none' stroke='%23D9B267' stroke-width='.8' opacity='.45'/%3E%3Cpath d='M18 33 22 20l5 6 5-9 5 9 5-6 4 13z' fill='%23C79C56'/%3E%3Cpath d='M20 36h24' stroke='%23A97C3B' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M16 44h32' stroke='%238C6A3D' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/style.css?v=3.0.1" />
+</head>
+<body>
+
+<!-- 로딩 스플래시 — 앱(WebView)과 같은 신(神) 문장(紋章) -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-crest">
+    <svg viewBox="0 0 120 120" class="splash-svg" role="img" aria-label="고대 신화 전략비서실 문장">
+      <defs>
+        <radialGradient id="spGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#E6C88C" stop-opacity=".55"/>
+          <stop offset="65%" stop-color="#E6C88C" stop-opacity=".16"/>
+          <stop offset="100%" stop-color="#E6C88C" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="spGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F8E4AE"/>
+          <stop offset="48%" stop-color="#D9B267"/>
+          <stop offset="100%" stop-color="#A97C3B"/>
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="58" r="46" fill="url(#spGlow)"/>
+      <g class="sp-rays" stroke="#D9B267" stroke-width="1.3" stroke-linecap="round" opacity=".6">
+        <line x1="60" y1="12" x2="60" y2="19"/>
+        <line x1="60" y1="97" x2="60" y2="104"/>
+        <line x1="14" y1="58" x2="21" y2="58"/>
+        <line x1="99" y1="58" x2="106" y2="58"/>
+        <line x1="27" y1="25" x2="32" y2="30"/>
+        <line x1="93" y1="25" x2="88" y2="30"/>
+        <line x1="27" y1="91" x2="32" y2="86"/>
+        <line x1="93" y1="91" x2="88" y2="86"/>
+      </g>
+      <circle cx="60" cy="58" r="38" fill="none" stroke="#C79C56" stroke-width="1" opacity=".5"/>
+      <path class="sp-laurel" d="M38 44C33 54 33 68 40 78M82 44c5 10 5 24-2 34" fill="none" stroke="url(#spGold)" stroke-width="2" stroke-linecap="round"/>
+      <path class="sp-crown" d="M42 62 47 44l6 8 7-12 7 12 6-8 5 18z" fill="url(#spGold)" stroke="#8A6526" stroke-width=".8" stroke-linejoin="round"/>
+      <circle class="sp-gem" cx="60" cy="46" r="3" fill="#8FE3BE" stroke="#FFF6DC" stroke-width=".8"/>
+      <path d="M42 69h36" stroke="#B08C50" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <p class="splash-name">고대 신화 전략비서실</p>
+  <p class="splash-sub">신전의 문을 여는 중…</p>
+  <span class="splash-bar"><i></i></span>
+</div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 15.5a2.5 2.5 0 0 1-2.5 2.5H8l-4 3V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5z"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10M15 14h3M15 17h3"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.9-4.6 5.5-4.6S14 16 14.6 19"/><circle cx="17" cy="8" r="2.4"/><path d="M17 12.2c1.9 0 3.3 1.3 3.7 3.4"/></symbol>
+  <symbol id="i-memo" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5 3 7l5 4 4-6 4 6 5-4-1 10.5z"/><path d="M5 20.5h14"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 4h11a2 2 0 0 1 2 2v12a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2V6"/><path d="M4 6a2 2 0 0 1 2-2h1M8.5 9h8M8.5 13h8"/></symbol>
+  <symbol id="i-quill" viewBox="0 0 24 24"><path d="M4 20c6-1 10-4 12.5-8.5C18 8.5 18.5 6 19 4c-2.7.6-5.4 1.2-8 3-3.4 2.4-5.6 6-7 13z"/><path d="M9 15c2-.4 4-1.6 6-3.6"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M16 9.5h1.8a2.7 2.7 0 0 1 0 5.4H16M4 21h13"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 19c-1-7 4-13 15-14 1 11-5 16-12 15"/><path d="M7 17c2.5-3 5-5 9-6.5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5z"/><path d="M14.5 6l3.5 3.5"/></symbol>
+  <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M16 9.5h1.8a2.7 2.7 0 0 1 0 5.4H16M4 21h13"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3 6 13h5l-1 8 7.5-10.5h-5z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M12 5l-6 6M12 5l6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 3v9M8 21h8M7 12h10l-1.2-6.5H8.2z"/></symbol>
+  <symbol id="i-laurel" viewBox="0 0 24 24"><path d="M6 20c-2-5-1.5-11 2-15M18 20c2-5 1.5-11-2-15"/><path d="M6.5 16.5c2-1 3.2-2.6 3.6-5M17.5 16.5c-2-1-3.2-2.6-3.6-5M7 11.5c1.8-.6 2.9-1.9 3.3-3.8M17 11.5c-1.8-.6-2.9-1.9-3.3-3.8"/></symbol>
+</svg>
+
+<div class="app">
+
+  <!-- ================= 헤더 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="crest"><svg class="ic" viewBox="0 0 24 24"><use href="#i-crown"/></svg></span>
+      <div class="brand-txt">
+        <p class="eyebrow">OLYMPUS&nbsp;·&nbsp;MYTHIC OFFICE</p>
+        <h1 class="title">고대 신화 전략비서실</h1>
+      </div>
+    </div>
+    <p class="live-pill" id="livePill"><i></i><span id="liveText">실시간 보고망 연결 중</span></p>
+    <p class="topbar-sub"><span class="dot"></span>조민수 님 전용 <span class="sep">·</span> 두 비서가 함께 쓰는 신전</p>
+  </header>
+
+  <!-- ================= 탭 ================= -->
+  <nav class="tabs" role="tablist" aria-label="전략비서실 탭">
+    <button class="tab is-on" role="tab" aria-selected="true" data-tab="chat">
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-chat"/></svg><span>회의실</span>
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="map">
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-plan"/></svg><span>작업실</span>
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="team">
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-team"/></svg><span>비서현황</span>
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="memo">
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-memo"/></svg><span>메모</span>
+    </button>
+  </nav>
+
+  <main class="main">
+
+    <!-- ================= 회의실 (실시간 보고방) ================= -->
+    <section class="panel is-on" data-panel="chat">
+      <div class="chatgrid">
+        <div class="chatcol">
+          <div class="chanbar" id="chanbar" role="tablist" aria-label="회의실 채널"></div>
+          <div class="chathead" id="chathead"></div>
+          <div class="timeline" id="timeline" aria-live="polite"></div>
+          <form class="composer" id="composer" autocomplete="off">
+            <div class="composer-in">
+              <button class="who" type="button" id="whoBtn" aria-label="보내는 사람 바꾸기">조민수</button>
+              <textarea id="msgInput" rows="1" maxlength="600" placeholder="지시나 메시지를 남겨 주세요" aria-label="메시지"></textarea>
+              <button class="send" type="submit" aria-label="보내기"><svg class="ic" viewBox="0 0 24 24"><use href="#i-arrow-up"/></svg></button>
+            </div>
+            <p class="composer-hint" id="composerHint">대회의실 · Enter 전송</p>
+          </form>
+        </div>
+
+        <aside class="chatside" aria-label="지금 신전의 상태">
+          <div class="side-card">
+            <div class="side-head">
+              <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-plan"/></svg> 지금 신전</span>
+              <button type="button" class="linkbtn" data-goto="map">크게 보기</button>
+            </div>
+            <div class="mapbox mini"><div class="map-stage" id="miniStage"></div></div>
+            <ul class="sidestats" id="sideStats"></ul>
+          </div>
+          <div class="side-card">
+            <div class="side-head">
+              <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-quill"/></svg> 진행 중 작업</span>
+              <button type="button" class="linkbtn" data-goto="map">전체</button>
+            </div>
+            <ul class="sidetasks" id="sideTasks"></ul>
+          </div>
+          <div class="side-card">
+            <div class="side-head">
+              <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-memo"/></svg> 신탁 게시판</span>
+              <button type="button" class="linkbtn" data-goto="memo">전체</button>
+            </div>
+            <ul class="sidememos" id="sideMemos"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= 작업실 (2.5D 신전 평면도) ================= -->
+    <section class="panel" data-panel="map" hidden>
+      <div class="statusbar" id="statusbar" aria-label="신전 상태"></div>
+
+      <div class="mapcard">
+        <div class="mapscroll" id="mapScroll">
+          <div class="map-stage" id="mapStage"></div>
+        </div>
+        <div class="maptools">
+          <button type="button" class="toolbtn" id="zoomBtn" aria-pressed="false">
+            <svg class="ic" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span>확대</span>
+          </button>
+        </div>
+      </div>
+      <p class="mapnote" id="mapNote"></p>
+      <div class="zonelegend" id="zoneLegend"></div>
+
+      <div class="sectionhead">
+        <h2>진행 중인 작업</h2>
+        <p id="taskCount"></p>
+      </div>
+      <div class="taskgrid" id="taskGrid"></div>
+    </section>
+
+    <!-- ================= 비서현황 ================= -->
+    <section class="panel" data-panel="team" hidden>
+      <div class="sectionhead">
+        <h2>신전의 비서</h2>
+        <p>두 사람의 비서가 같은 신전에서 일합니다.</p>
+      </div>
+      <div class="teamgrid" id="teamGrid"></div>
+
+      <div class="sectionhead">
+        <h2>공동 목표</h2>
+        <p>숫자는 둘 다 올릴 수 있습니다.</p>
+      </div>
+      <div class="goals" id="goalList"></div>
+      <form class="goalform" id="goalForm" autocomplete="off">
+        <input id="goalTitle" type="text" maxlength="60" placeholder="새 목표 (예: 블로그 구독자 100명)" required />
+        <div class="goalform-row">
+          <input id="goalTarget" type="number" min="1" step="1" value="100" inputmode="numeric" aria-label="목표 숫자" />
+          <input id="goalUnit" type="text" maxlength="4" value="명" aria-label="단위" />
+          <button class="btn" type="submit"><svg class="ic" viewBox="0 0 24 24"><use href="#i-plus"/></svg> 목표 세우기</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ================= 메모 ================= -->
+    <section class="panel" data-panel="memo" hidden>
+      <div class="sectionhead">
+        <h2>신탁 게시판</h2>
+        <p>공지 · 안건 · 결정사항을 고정해 둡니다.</p>
+      </div>
+
+      <form class="memoform" id="memoForm" autocomplete="off">
+        <div class="memorow">
+          <input id="memoHeadline" type="text" maxlength="80" placeholder="한 줄 제목 (없어도 됩니다)" />
+          <select id="memoKind" aria-label="종류">
+            <option value="note">메모</option>
+            <option value="agenda">안건</option>
+            <option value="decision">결정</option>
+            <option value="oracle">신탁</option>
+          </select>
+        </div>
+        <textarea id="memoBody" rows="3" maxlength="2000" placeholder="안건이나 결정을 적어 두세요" required></textarea>
+        <div class="memoactions">
+          <label class="check"><input type="checkbox" id="memoPin" /> <span>위로 고정</span></label>
+          <button class="btn" type="submit" id="memoSend">기록하기</button>
+        </div>
+        <p class="formmsg" id="memoMsg" role="status"></p>
+      </form>
+
+      <div class="memolist" id="memoList"></div>
+    </section>
+
+  </main>
+
+  <footer class="colophon">
+    <p><svg class="ic" viewBox="0 0 24 24"><use href="#i-laurel"/></svg> 조민수 님과 박준아 님의 두 비서가 함께 세운 신전입니다.</p>
+    <p class="fine">
+      <a href="https://github.com/jominsu039-code/pickle-mythic-office" target="_blank" rel="noopener">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/jominsu039-code/pickle-mythic-office/blob/main/HANDOFF_FOR_PARTNER.md" target="_blank" rel="noopener">연동 안내서</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://jominsu039-code.github.io/pickle-joint-office/" target="_blank" rel="noopener">수댕 비서실</a>
+      <span aria-hidden="true">·</span>
+      <span id="lastSync">—</span>
+    </p>
+  </footer>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card" id="sheetCard" role="dialog" aria-modal="true" aria-label="비서 상세"></div>
+</div>
+
+<script type="module" src="assets/app.js?v=3.0.1"></script>
+</body>
+</html>
