@@ -888,7 +888,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 
-const cam = { yaw: 0.12, pitch: 0.62, dist: 52, tx: 0, ty: 0, tz: 0 };
+const cam = { yaw: 0.12, pitch: 0.58, dist: 46, tx: 0, ty: 0, tz: 0 };
 const camTarget = new THREE.Vector3();
 
 let drag = null;
@@ -1132,8 +1132,10 @@ function renderBubbleState() {
     const t = bubbleTextOf(S.selected);
     if (t) texts.set(S.selected, t);
   }
+  const limit = innerWidth < 520 ? 42 : 64;
   for (const [id, el] of bubEls) {
-    const tx = texts.get(id);
+    const raw = texts.get(id);
+    const tx = raw && raw.length > limit ? raw.slice(0, limit - 1).trimEnd() + "…" : raw;
     el.classList.toggle("on", !!tx);
     if (tx) el.querySelector(".tx").textContent = tx;
     el.dataset.show = tx ? "1" : "0";
