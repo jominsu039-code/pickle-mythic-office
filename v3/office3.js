@@ -25,25 +25,46 @@ const CFG = {
   freshMs: 7 * 864e5,     // 이 기간 안의 실제 기록만 '지금 하는 말'로 인정
 };
 
-/* ────────────────────────────────────────────── 행성 쉼터 무대 */
-const PLANETS = {
-  sun: {
-    name: "창조자 행성", color: "#e2be6c",
-    spots: [[430, 470], [500, 452], [560, 486], [380, 512], [618, 508], [470, 528], [335, 474], [652, 436], [520, 402], [605, 545]],
-  },
-  knights: {
-    name: "4계 기사단 행성", color: "#8fb8e8",
-    spots: [[86, 296], [122, 266], [244, 270], [256, 314], [170, 330], [100, 334], [212, 322]],
-  },
-  art: {
-    name: "조형술사 행성", color: "#f0a3c0",
-    spots: [[800, 396], [846, 416], [890, 398], [776, 360], [904, 350], [858, 344], [812, 366]],
-  },
-  spirit: {
-    name: "정령단 행성", color: "#a78bfa",
-    spots: [[490, 178], [540, 200], [600, 200], [658, 188], [710, 176], [570, 122], [646, 126], [702, 140], [516, 150]],
-  },
+/* ────────────────────────────────────────────── 행성 쉼터 무대 · 시설 */
+const FACILITIES = {
+  sun: [
+    { id: "altar", name: "성좌 회의 제단", label: [498, 404],
+      spots: [[462, 438], [520, 432], [430, 472], [556, 470], [492, 494]] },
+    { id: "fountain", name: "별빛 분수대", label: [380, 508],
+      spots: [[348, 462], [412, 454], [380, 492], [338, 440]] },
+    { id: "garden", name: "빛의 정원", label: [626, 428],
+      spots: [[594, 452], [636, 468], [600, 502], [562, 502], [652, 498]] },
+  ],
+  knights: [
+    { id: "cafe", name: "별빛 테라스 카페", label: [222, 280],
+      spots: [[198, 322], [242, 320], [214, 344], [266, 306]] },
+    { id: "pavilion", name: "달빛 누각", label: [126, 236],
+      spots: [[132, 268], [166, 256], [128, 300], [150, 312]] },
+    { id: "pool", name: "별못", label: [88, 274],
+      spots: [[98, 304], [106, 332], [86, 288]] },
+  ],
+  art: [
+    { id: "atelier", name: "크리스탈 아틀리에", label: [838, 284],
+      spots: [[818, 322], [852, 320], [834, 344], [790, 332], [880, 332]] },
+    { id: "garden", name: "수정 정원", label: [900, 292],
+      spots: [[900, 310], [864, 300], [906, 354], [838, 300]] },
+  ],
+  spirit: [
+    { id: "fire", name: "모닥불", label: [560, 216],
+      spots: [[542, 192], [580, 192], [558, 210], [598, 204]] },
+    { id: "deck", name: "천문대 데크", label: [604, 90],
+      spots: [[562, 120], [600, 114], [640, 122], [614, 138]] },
+    { id: "rune", name: "성좌 룬", label: [672, 150],
+      spots: [[610, 156], [586, 146], [638, 148], [604, 170]] },
+    { id: "rail", name: "별빛 난간", label: [720, 158],
+      spots: [[700, 168], [730, 180], [690, 192]] },
+  ],
 };
+const PLANET_NAME = { sun: "창조자 행성", knights: "4계 기사단 행성", art: "조형술사 행성", spirit: "정령단 행성" };
+const PLANET_COLOR = { sun: "#e2be6c", knights: "#8fb8e8", art: "#f0a3c0", spirit: "#a78bfa" };
+const PLANETS = Object.fromEntries(Object.entries(FACILITIES).map(([k, fs]) => [k, {
+  name: PLANET_NAME[k], color: PLANET_COLOR[k], facilities: fs, spots: fs.flatMap((f) => f.spots),
+}]));
 
 /* 성좌의 빛다리 — 행성을 잇는 실제 무대 위 경로 (월드 좌표) */
 const BRIDGES = {
@@ -388,13 +409,32 @@ function place(rt) {
   rt.el.style.left = (rt.x / 10).toFixed(2) + "%";
   rt.el.style.top = (rt.y / 6.67).toFixed(2) + "%";
   rt.el.dataset.dir = rt.dir < 0 ? "l" : "r";
-  rt.el.classList.toggle("bub-l", rt.x < 150);
-  rt.el.classList.toggle("bub-r", rt.x > 850);
+  let left = rt.x < 150, right = rt.x > 850;
+  // 대화 중에는 두 말풍선이 겹치지 않게 서로 바깥쪽으로 펼칩니다.
+  if (S.talk && (S.talk.a === rt.id || S.talk.b === rt.id)) {
+    const other = S.talk.a === rt.id ? S.talk.b : S.talk.a;
+    const ort = other && RT.get(other);
+    if (ort) { if (ort.x >= rt.x) right = true; else left = true; }
+  }
+  rt.el.classList.toggle("bub-l", left);
+  rt.el.classList.toggle("bub-r", right);
 }
 function setMoving(rt, on) {
   if (rt.moving === on) return;
   rt.moving = on;
   rt.el.classList.toggle("is-walk", on);
+}
+
+function buildFacilities() {
+  const el = $("#facs");
+  if (!el) return;
+  const rows = [];
+  for (const [pid, fs] of Object.entries(FACILITIES)) {
+    for (const f of fs) {
+      rows.push(`<span class="fac" data-p="${pid}" style="left:${(f.label[0] / 10).toFixed(2)}%;top:${(f.label[1] / 6.67).toFixed(2)}%;--fc:${PLANET_COLOR[pid]}">${esc(f.name)}</span>`);
+    }
+  }
+  el.innerHTML = rows.join("");
 }
 
 /* ────────────────────────────────────────────── 줌 · 팬 */
@@ -510,7 +550,10 @@ function activeList() {
 function startTalk() {
   const pool = activeList();
   if (pool.length < 2) {
-    if (pool.length === 1 && S.chatOn) { S.talk = { a: pool[0].id, b: null, until: Date.now() + CFG.talkMs }; render(); setTimeout(render, CFG.talkMs + 30); }
+    if (pool.length === 1 && S.chatOn) {
+      S.talk = { a: pool[0].id, b: null, start: Date.now(), until: Date.now() + CFG.talkMs };
+      render(); setTimeout(render, CFG.talkMs + 30);
+    }
     return;
   }
   // 같은 행성에 있는 두 명을 우선, 없으면 아무 두 명 (화면은 끌고 가지 않음)
@@ -530,32 +573,62 @@ function startTalk() {
     a = sh[0]; b = sh[1];
   }
   const ra = RT.get(a.id), rb = RT.get(b.id);
+  let delay = 300;
 
-  // 서로 가까운 지점으로 다가가 마주 봅니다 (같은 행성일 때만 이동)
+  // 같은 시설(모닥불·카페 테이블·분수대·제단 등)로 함께 모여 마주 봅니다.
   if (ra.planet === rb.planet) {
-    const spots = PLANETS[ra.planet].spots;
-    const near = spots.reduce((best, s) => {
-      const d = Math.hypot(s[0] - rb.x, s[1] - rb.y);
-      return !best || d < best.d ? { s, d } : best;
-    }, null);
-    if (near) {
-      walkTo(ra, [{ x: near.s[0], y: near.s[1], planet: ra.planet }], 26);
-      ra.hold = 0;
+    const planet = ra.planet;
+    const fs = FACILITIES[planet] || [];
+    const mx = (ra.x + rb.x) / 2, my = (ra.y + rb.y) / 2;
+    let best = null;
+    for (const f of fs) {
+      const cx = f.spots.reduce((s, p) => s + p[0], 0) / f.spots.length;
+      const cy = f.spots.reduce((s, p) => s + p[1], 0) / f.spots.length;
+      const d = Math.hypot(cx - mx, cy - my);
+      if (!best || d < best.d) best = { f, d };
+    }
+    if (best) {
+      const nearest = (rt, exclude) => {
+        let bst = null;
+        for (const s of best.f.spots) {
+          if (exclude && s === exclude) continue;
+          const d = Math.hypot(s[0] - rt.x, s[1] - rt.y);
+          if (!bst || d < bst.d) bst = { s, d };
+        }
+        return bst;
+      };
+      const sa = nearest(ra);
+      const sb = nearest(rb, sa && sa.s);
+      let far = 0;
+      if (sa) { walkTo(ra, [{ x: sa.s[0], y: sa.s[1], planet }], 28); far = Math.max(far, sa.d); }
+      if (sb) { walkTo(rb, [{ x: sb.s[0], y: sb.s[1], planet }], 28); far = Math.max(far, sb.d); }
+      delay = clamp(far / 28 * 1000 + 350, 350, 3200);
+      ra.facility = best.f.id; rb.facility = best.f.id;
     }
   }
-  ra.hold = Math.max(ra.hold, Date.now() + CFG.talkMs + 900);
-  rb.hold = Date.now() + CFG.talkMs + 900;
+  ra.hold = 0;                     // 시설로 걸어가는 중
+  rb.hold = 0;
   ra.dir = rb.x >= ra.x ? 1 : -1;
   rb.dir = ra.x >= rb.x ? 1 : -1;
-  place(ra); place(rb);
 
-  S.talk = { a: a.id, b: b.id, until: Date.now() + CFG.talkMs };
+  const start = Date.now() + delay;
+  S.talk = { a: a.id, b: b.id, start, until: start + CFG.talkMs };
+  place(ra); place(rb);
   render();
+
+  clearTimeout(startTalk._s);
   clearTimeout(startTalk._t);
-  startTalk._t = setTimeout(() => {
-    if (S.talk) S.talk = null;
+  startTalk._s = setTimeout(() => {
+    // 도착 후 서로 바라보게
+    ra.dir = rb.x >= ra.x ? 1 : -1;
+    rb.dir = ra.x >= rb.x ? 1 : -1;
+    place(ra); place(rb);
     render();
-  }, CFG.talkMs);
+  }, delay);
+  startTalk._t = setTimeout(() => {
+    if (S.talk && S.talk.a === a.id) S.talk = null;
+    render();
+  }, delay + CFG.talkMs);
 }
 function setChatMode(on) {
   S.chatOn = on;
@@ -583,7 +656,8 @@ function render() {
   $("#cWait").textContent = counts.waiting;
 
   const bubbleSet = new Map();
-  if (S.talk) {
+  const talking = S.talk && Date.now() >= (S.talk.start || 0);
+  if (talking) {
     bubbleSet.set(S.talk.a, bubbleTextOf(S.talk.a));
     if (S.talk.b) bubbleSet.set(S.talk.b, bubbleTextOf(S.talk.b));
   } else if (S.chatOn) {
@@ -611,7 +685,7 @@ function render() {
     b.textContent = tx || "";
     el.classList.toggle("show-bubble", !!tx);
     el.classList.toggle("is-sel", S.selected === id);
-    el.classList.toggle("is-talk", !!S.talk && (S.talk.a === id || S.talk.b === id));
+    el.classList.toggle("is-talk", !!talking && (S.talk.a === id || S.talk.b === id));
     el.classList.toggle("is-dim", S.filter !== "all" && !FILTERS.find((f) => f.id === S.filter).match(BY_ID.get(id)));
 
     const rt = RT.get(id);
@@ -854,6 +928,7 @@ async function putState(id, status) {
 /* ────────────────────────────────────────────── 시작 */
 function boot() {
   buildActors();
+  buildFacilities();
   resetView();
   render();
   requestAnimationFrame(roamLoop);
