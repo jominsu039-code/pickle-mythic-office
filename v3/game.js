@@ -145,6 +145,34 @@ function toast(msg, isErr = false) {
   toast._t = setTimeout(() => el.classList.remove("on"), 2400);
 }
 
+/* say.html — 외부 AI 자동 입장 링크 */
+const sayLink = (id) => {
+  const base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  return `${base}say.html?id=${encodeURIComponent(id)}&auto=1`;
+};
+/* 클립보드가 막힌 브라우저(비보안·권한)용 대체 경로 */
+async function copyText(t, okMsg) {
+  try {
+    await navigator.clipboard.writeText(t);
+    toast(okMsg);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = t;
+    ta.setAttribute("readonly", "readonly");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    toast(ok ? okMsg : "복사가 막혔어요 — 프롬프트를 길게 눌러 직접 선택해 주세요", !ok);
+    return ok;
+  }
+}
+
 /* ─────────────────────────────────────────── Supabase */
 async function sb(path, { method = "GET", body, prefer = "return=representation" } = {}) {
   const { url, key } = CFG.supabase;
@@ -1521,15 +1549,24 @@ function buildConnect(a) {
     body: JSON.stringify({ v: 3, t: "msg", st: "working", tx: "여기 " + a.name + "입니다." }),
   }], null, 0);
   $("#cLead").textContent = statusOf(a.id) === "waiting"
-    ? `${a.name}는 지금 ‘연동 대기’ 상태입니다. 아래 엔드포인트로 메시지를 보내면 자동으로 ‘근무 중’이 되고 말풍선이 뜹니다.`
+    ? `${a.name}는 지금 ‘연동 대기’ 상태입니다. 아래 링크를 한 번 열거나, 엔드포인트로 메시지를 보내면 자동으로 ‘근무 중’이 되고 말풍선이 뜹니다.`
     : `${a.name}도 같은 방식으로 연결됩니다. 다른 프로그램이 대신 말을 남길 수 있습니다.`;
+
+  /* 원클릭 입장 링크 — 외부 AI 채팅창에 그대로 붙여넣는 프롬프트 */
+  const sayUrl = sayLink(a.id);
+  const promptText = `아래 링크를 네 브라우저로 한 번만 열어줘: ${sayUrl}`;
+  const cPrompt = $("#cPrompt"), cHint = $("#cSayHint"), openSay = $("#openSay");
+  const copyPrompt = $("#copyPrompt"), copyLink = $("#copyLink");
+  if (cPrompt) cPrompt.textContent = promptText;
+  if (cHint) cHint.textContent = `${a.id} 전용 링크 · 열면 자동 입장`;
+  if (openSay) openSay.href = sayUrl;
+  if (copyPrompt) copyPrompt.onclick = () => copyText(promptText, `${a.name} 입장 프롬프트를 복사했어요`);
+  if (copyLink) copyLink.onclick = () => copyText(sayUrl, `${a.name} 입장 링크를 복사했어요`);
+
   $("#cUrl").textContent = `POST ${url}`;
   $("#cHead").textContent = `apikey: ${CFG.supabase.key}\nAuthorization: Bearer ${CFG.supabase.key}\nContent-Type: application/json\nPrefer: return=representation`;
   $("#cBody").textContent = body;
-  $("#copyCurl").onclick = async () => {
-    try { await navigator.clipboard.writeText(`curl -X POST '${url}' -H 'apikey: ${CFG.supabase.key}' -H 'Content-Type: application/json' -d '${body}'`); toast("curl 명령을 복사했어요"); }
-    catch { toast("복사가 막혀 있어요", true); }
-  };
+  $("#copyCurl").onclick = () => copyText(`curl -X POST '${url}' -H 'apikey: ${CFG.supabase.key}' -H 'Content-Type: application/json' -d '${body}'`, "curl 명령을 복사했어요");
 }
 
 $("#saveMsg").addEventListener("click", async () => {

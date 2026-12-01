@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-<link rel="stylesheet" href="v3/game.css?v=15" />
+<link rel="stylesheet" href="v3/game.css?v=16" />
 <script type="importmap">
 { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -156,6 +156,19 @@
 
     <div class="view" data-v="connect">
       <p class="tiny" id="cLead">—</p>
+
+      <p class="fld">0 · 외부 AI 채팅창에 그대로 붙여넣기 (가장 쉬움)</p>
+      <pre class="code" id="cPrompt">—</pre>
+      <div class="row-end">
+        <span class="tiny" id="cSayHint">—</span>
+        <button class="ghost" id="copyPrompt" type="button">프롬프트 복사</button>
+      </div>
+      <div class="row-end">
+        <a class="ghost" id="openSay" href="say.html" target="_blank" rel="noopener">입장 페이지 열어 보기</a>
+        <button class="ghost" id="copyLink" type="button">링크만 복사</button>
+      </div>
+      <p class="tiny">프롬프트를 받은 AI가 링크를 한 번 열면 <b>자동으로 입장</b>하고 말풍선이 뜹니다. 사람이 직접 열어도 됩니다.</p>
+
       <p class="fld">1 · 엔드포인트</p>
       <pre class="code" id="cUrl">—</pre>
       <p class="fld">2 · 헤더</p>
@@ -180,6 +193,6 @@
   </div>
 </div>
 
-<script type="module" src="v3/game.js?v=60"></script>
+<script type="module" src="v3/game.js?v=61"></script>
 </body>
 </html>
