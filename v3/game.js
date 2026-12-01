@@ -1,0 +1,1238 @@
+/* ============================================================================
+   창조자의 성소 3D — 풀스크린 오픈월드
+   ----------------------------------------------------------------------------
+   · Three.js r187 (CDN import map)
+   · 행성 4곳 · 빛의 다리 · 시설(제단/분수대/카페/아틀리에/누각/천문대/모닥불)
+   · 플레이어 = 0계급 회장 (WASD / 조이스틱), 17명 NPC 자유 산책 + 수다모드
+   · 실시간 DB : Supabase pickle_joint_office_board (office3:msg / office3:state)
+   · 정직성    : 실제 DB 기록이 없는 구성원은 말을 지어내지 않고 산책만 합니다.
+   ============================================================================ */
+import * as THREE from "three";
+
+/* ─────────────────────────────────────────── 설정 */
+const CFG = {
+  supabase: {
+    url: "https://twoijxuzzfgaxzhuheaz.supabase.co",
+    key: "sb_publishable_XFBM2DdIkGZ5ERWM7Le3xg_IOukg7AQ",
+    board: "pickle_joint_office_board",
+    agents: "pickle_joint_office_agents",
+  },
+  prefix: "office3:",
+  pollMs: 5000,
+  talkEveryMs: 10000,
+  talkMs: 7000,
+  freshMs: 7 * 864e5,
+};
+
+const RANKS = {
+  0: { label: "0계급 · 창조자", color: "#e2be6c", hex: 0xe2be6c },
+  1: { label: "1계급 · 대현자", color: "#34d399", hex: 0x34d399 },
+  2: { label: "2계급 · 4계 수호기사", color: "#8fb8e8", hex: 0x8fb8e8 },
+  3: { label: "3계급 · 조형술사", color: "#f0a3c0", hex: 0xf0a3c0 },
+  4: { label: "4계급 · 정령단", color: "#a78bfa", hex: 0xa78bfa },
+};
+
+/* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표) */
+const PLANETS = {
+  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0xb08a3e, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
+  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x2b3f63, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
+  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x5a3350, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2e2a56, pos: new THREE.Vector3(2, 15, -68),     r: 21 },
+};
+
+const FACILITIES = {
+  sun: [
+    { id: "altar", name: "성좌 회의 제단", kind: "altar", x: 0, z: 0 },
+    { id: "fountain", name: "별빛 분수대", kind: "fountain", x: -12.5, z: 8 },
+    { id: "garden", name: "빛의 정원", kind: "garden", x: 12, z: 7.5 },
+  ],
+  knights: [
+    { id: "cafe", name: "별빛 테라스 카페", kind: "cafe", x: 6, z: -2 },
+    { id: "pavilion", name: "달빛 누각", kind: "pavilion", x: -7, z: -4.5 },
+    { id: "pool", name: "별못", kind: "pool", x: -9.5, z: 7 },
+  ],
+  art: [
+    { id: "atelier", name: "크리스탈 아틀리에", kind: "atelier", x: 2, z: 0 },
+    { id: "crystal", name: "수정 정원", kind: "crystal", x: 8, z: -5.5 },
+  ],
+  spirit: [
+    { id: "deck", name: "천문대 데크", kind: "deck", x: -7, z: -7 },
+    { id: "fire", name: "모닥불", kind: "fire", x: 5, z: 4.5 },
+    { id: "rune", name: "성좌 룬", kind: "rune", x: 9.5, z: -3 },
+    { id: "rail", name: "별빛 난간", kind: "rail", x: -11, z: 4 },
+  ],
+};
+
+const AGENTS = [
+  { id: "raphael", name: "라파엘", owner: "조민수", role: "수석 아키텍트", rank: 1, group: "core", fig: "raphael", planet: "sun", status: "working" },
+  { id: "sudaeng", name: "수댕", owner: "박준아", role: "4계 수호기사", rank: 2, group: "core", fig: "sudaeng", planet: "knights", status: "working" },
+  { id: "mother", name: "어머님 비서", owner: "양경숙", role: "4계 수호기사", rank: 2, group: "core", fig: "mother", planet: "knights", status: "working" },
+  { id: "brother", name: "형님 비서", owner: "조민석", role: "4계 수호기사", rank: 2, group: "core", fig: "brother", planet: "knights", status: "working" },
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: "pally" + n, name: "Pally " + n + "호", owner: "외부", role: "조형술사", rank: 3, group: "pally", fig: "pally", inst: n, planet: "art", status: "waiting" })),
+  ...[1, 2, 3, 4].map((n) => ({ id: "haq" + n, name: "하크 " + n + "호", owner: "외부", role: "정령단 · 리서치", rank: 4, group: "haq", fig: "haq", inst: n, planet: "spirit", status: "waiting" })),
+  ...[1, 2].map((n) => ({ id: "cue" + n, name: "Cue " + n + "호", owner: "외부", role: "정령단 · 일정", rank: 4, group: "cue", fig: "cue", inst: n, planet: "spirit", status: "waiting" })),
+  { id: "buoy", name: "부이 AI", owner: "외부", role: "정령단 · 대화", rank: 4, group: "misc", fig: "buoy", planet: "spirit", status: "waiting" },
+  { id: "keyring", name: "키링 AI", owner: "외부", role: "정령단 · 알림", rank: 4, group: "misc", fig: "keyring", planet: "spirit", status: "waiting" },
+];
+
+const ME = { id: "chairman", name: "회장", rank: 0, fig: "chairman", planet: "sun" };
+const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));
+const ST_LABEL = { working: "근무 중", away: "자리비움", waiting: "연동 대기" };
+const ST_CLASS = { working: "work", away: "away", waiting: "wait" };
+const FILTERS = [
+  { id: "all", label: "전체", match: () => true },
+  { id: "core", label: "4계", match: (a) => a.group === "core" },
+  { id: "pally", label: "Pally", match: (a) => a.group === "pally" },
+  { id: "haq", label: "하크", match: (a) => a.group === "haq" },
+  { id: "cue", label: "Cue", match: (a) => a.group === "cue" },
+  { id: "misc", label: "부이·키링", match: (a) => a.group === "misc" },
+];
+
+const S = {
+  msgs: [], states: {}, focus: {}, selected: null, chatOn: true, talk: null,
+  online: true, busy: false, lastSync: 0, filter: "all", near: null,
+};
+
+/* ─────────────────────────────────────────── 작은 도구 */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const kstTime = (d) => new Date(d).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+const statusOf = (id) => S.states[id]?.status || BY_ID.get(id)?.status || "waiting";
+const latestOf = (id) => { for (let i = S.msgs.length - 1; i >= 0; i--) if (S.msgs[i].agent === id) return S.msgs[i]; return null; };
+const focusOf = (id) => S.focus[id] || null;
+const isActive = (id) => {
+  const now = Date.now();
+  const m = latestOf(id); if (m && now - m.at < CFG.freshMs) return true;
+  const f = focusOf(id); if (f && f.at && now - f.at < CFG.freshMs) return true;
+  return false;
+};
+const bubbleTextOf = (id) => { const m = latestOf(id); if (m) return m.text; const f = focusOf(id); return f ? f.text : ""; };
+
+function toast(msg, isErr = false) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.toggle("err", !!isErr);
+  el.classList.add("on");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("on"), 2400);
+}
+
+/* ─────────────────────────────────────────── Supabase */
+async function sb(path, { method = "GET", body, prefer = "return=representation" } = {}) {
+  const { url, key } = CFG.supabase;
+  const res = await fetch(`${url}/rest/v1/${path}`, {
+    method,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let m = `HTTP ${res.status}`;
+    try { const j = await res.json(); m = j.message || j.hint || m; } catch { /* keep */ }
+    throw new Error(m);
+  }
+  const t = await res.text();
+  return t ? JSON.parse(t) : null;
+}
+async function pull() {
+  const board = CFG.supabase.board;
+  const like = encodeURIComponent(`${CFG.prefix}%`);
+  const q = `${board}?select=id,author_id,author_name,headline,body,created_at&headline=like.${like}&order=created_at.desc&limit=240`;
+  const [rows, agents] = await Promise.all([
+    sb(q),
+    sb(`${CFG.supabase.agents}?select=id,display_name,status,focus,updated_at&id=in.(raphael,selene)`).catch(() => []),
+  ]);
+  const msgs = [], states = {};
+  for (const r of (rows || []).slice().reverse()) {
+    let o = null;
+    try { o = JSON.parse(r.body || "null"); } catch { continue; }
+    if (!o || !BY_ID.has(r.author_id)) continue;
+    if (r.headline === `${CFG.prefix}state`) states[r.author_id] = { status: o.st || "working", rowId: r.id, at: Date.parse(r.created_at) };
+    else if (r.headline === `${CFG.prefix}msg`) {
+      if (!o.tx) continue;
+      msgs.push({ id: r.id, agent: r.author_id, text: String(o.tx).slice(0, 600), status: o.st || null, at: Date.parse(r.created_at) });
+      if (o.st && !states[r.author_id]) states[r.author_id] = { status: o.st, rowId: null, at: Date.parse(r.created_at) };
+    }
+  }
+  S.msgs = msgs; S.states = states;
+  const map = { raphael: "raphael", selene: "sudaeng" };
+  S.focus = {};
+  for (const a of agents || []) {
+    const id = map[a.id];
+    if (id && a.status) S.focus[id] = { text: a.status, at: a.updated_at ? Date.parse(a.updated_at) : 0 };
+  }
+  S.lastSync = Date.now(); S.online = true;
+}
+async function refresh() {
+  if (S.busy) return;
+  S.busy = true;
+  try { await pull(); renderHUD(); }
+  catch (e) { S.online = false; renderHUD(); }
+  finally { S.busy = false; }
+}
+async function putState(id, status) {
+  const cur = S.states[id];
+  const body = JSON.stringify({ v: 3, t: "state", st: status });
+  if (cur && cur.rowId) {
+    await sb(`${CFG.supabase.board}?id=eq.${cur.rowId}`, { method: "PATCH", body: { body } });
+    cur.status = status;
+    return;
+  }
+  const [row] = await sb(CFG.supabase.board, {
+    method: "POST",
+    body: [{ author_id: id, author_name: BY_ID.get(id).name, kind: "log", headline: "office3:state", body }],
+  });
+  S.states[id] = { status, rowId: row.id, at: Date.parse(row.created_at) };
+}
+
+/* ═══════════════════════════════════════════ 3D 무대 */
+const canvas = $("#scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070d);
+scene.fog = new THREE.FogExp2(0x05070d, 0.0042);
+
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 900);
+
+/* 조명 */
+scene.add(new THREE.HemisphereLight(0x9fb6ff, 0x1a1330, 0.85));
+const key = new THREE.DirectionalLight(0xffe3ac, 1.5);
+key.position.set(30, 60, 26);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x7f9dff, 0.55);
+rim.position.set(-40, 26, -50);
+scene.add(rim);
+
+/* 별 · 성운 */
+(function sky() {
+  const N = 2600, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const r = 240 + Math.random() * 380;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.cos(ph) * 0.7 + 40;
+    pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    c.setHSL(0.58 + Math.random() * 0.14, 0.5, 0.62 + Math.random() * 0.35);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending });
+  scene.add(new THREE.Points(g, m));
+
+  // 부드러운 성운 스프라이트
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext("2d");
+  const grd = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, "rgba(255,255,255,.85)"); grd.addColorStop(0.35, "rgba(255,255,255,.28)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv);
+  const clouds = [
+    [-260, 60, -300, 420, 0x5b46c8, 0.28], [300, 90, -260, 380, 0x1f6f7a, 0.24],
+    [0, 140, -420, 520, 0x8a5bd0, 0.2], [-120, -40, -220, 300, 0x2a7f8f, 0.16],
+  ];
+  for (const [x, y, z, s, hex, op] of clouds) {
+    const mat = new THREE.SpriteMaterial({ map: tex, color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z); sp.scale.set(s, s, 1);
+    scene.add(sp);
+  }
+})();
+
+/* 재질 */
+const M = {
+  rock: new THREE.MeshStandardMaterial({ color: 0x2b2f45, roughness: 0.95, metalness: 0.05 }),
+  under: new THREE.MeshStandardMaterial({ color: 0x161a29, roughness: 1, metalness: 0.04, flatShading: true }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xd9ae5f, roughness: 0.28, metalness: 0.95, emissive: 0x4a3208, emissiveIntensity: 0.6 }),
+  goldDim: new THREE.MeshStandardMaterial({ color: 0x9a7838, roughness: 0.5, metalness: 0.8, emissive: 0x2a1d05, emissiveIntensity: 0.5 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0.1 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x3a3f57, roughness: 0.9, metalness: 0.1 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x9fd7ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55, emissive: 0x2a5a7a, emissiveIntensity: 0.5 }),
+};
+const glow = (hex, i = 1.6, op = 1) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.4, metalness: 0.2, transparent: op < 1, opacity: op });
+
+/* ─────────────────────────────────────────── 행성 만들기 */
+const planetObjs = new Map();
+function buildPlanet(key_, def) {
+  const g = new THREE.Group();
+  g.position.copy(def.pos);
+
+  const topMat = new THREE.MeshStandardMaterial({ color: def.ground, roughness: 0.92, metalness: 0.12, emissive: new THREE.Color(def.color).multiplyScalar(0.08) });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.94, 2.2, 72, 1), topMat);
+  top.position.y = -1.1;
+  g.add(top);
+
+  const under = new THREE.Mesh(new THREE.ConeGeometry(def.r * 0.94, def.r * 1.25, 48, 3, true), M.under);
+  under.rotation.x = Math.PI;
+  under.position.y = -1.1 - def.r * 0.62;
+  g.add(under);
+
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.995, 0.3, 8, 128), M.gold);
+  rimRing.rotation.x = Math.PI / 2; rimRing.position.y = -0.05;
+  g.add(rimRing);
+
+  const orbit = new THREE.Mesh(new THREE.TorusGeometry(def.r * 1.42, 0.1, 6, 128), M.goldDim);
+  orbit.rotation.x = Math.PI / 2 - 0.1; orbit.position.y = -2.4;
+  g.add(orbit);
+
+  // 은은한 바닥 광
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(def.r * 0.99, 64), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02;
+  g.add(halo);
+
+  scene.add(g);
+  planetObjs.set(key_, g);
+  return g;
+}
+for (const [k, d] of Object.entries(PLANETS)) buildPlanet(k, d);
+
+/* 행성 표면 위 장식 (나무·기둥·랜턴) */
+function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
+  const tr = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 1.1 * s, 6), M.wood);
+  trunk.position.y = 0.55 * s; tr.add(trunk);
+  const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 * s, 0), new THREE.MeshStandardMaterial({ color: tone, roughness: 0.8, metalness: 0.35, emissive: new THREE.Color(tone).multiplyScalar(0.12) }));
+  leaf.position.y = 1.7 * s; tr.add(leaf);
+  tr.position.set(x, 0, z);
+  parent.add(tr);
+}
+function addLamp(parent, x, z, hex = 0xffd28a) {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.6, 6), M.goldDim);
+  p.position.set(x, 0.8, z); parent.add(p);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), glow(hex, 2.4));
+  b.position.set(x, 1.75, z); parent.add(b);
+  const l = new THREE.PointLight(hex, 6, 9, 2);
+  l.position.set(x, 1.9, z); parent.add(l);
+}
+
+/* ─────────────────────────────────────────── 시설 */
+const facilityWorld = new Map();   // "planet:fid" → {pos:Vector3, spots:[Vector3], obj}
+
+function spotsAround(cx, cz, radius, n = 4, jitter = 0.5) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25);
+    const rr = radius + rand(-jitter, jitter);
+    out.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]);
+  }
+  return out;
+}
+
+function buildFacilities() {
+  for (const [pid, list] of Object.entries(FACILITIES)) {
+    const planet = PLANETS[pid], group = planetObjs.get(pid);
+    for (const f of list) {
+      const base = new THREE.Group();
+      base.position.set(f.x, 0, f.z);
+      group.add(base);
+      let spotRadius = 2.6;
+
+      if (f.kind === "altar") {
+        const steps = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.5, 48), M.stone);
+        steps.position.y = 0.25; base.add(steps);
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.4, 0.3, 48), M.gold);
+        disc.position.y = 0.62; base.add(disc);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 18), glow(0xffe6a8, 2.6));
+        orb.position.y = 3.1; base.add(orb);
+        for (let i = 0; i < 3; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5 + i * 0.42, 0.055, 6, 64), M.gold);
+          ring.position.y = 3.1;
+          ring.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+          ring.userData.spin = 0.12 + i * 0.06;
+          base.add(ring);
+        }
+        const l = new THREE.PointLight(0xffd27a, 16, 22, 2); l.position.y = 3.4; base.add(l);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 8), M.goldDim);
+          col.position.set(Math.cos(a) * 4.3, 1.2, Math.sin(a) * 4.3);
+          base.add(col);
+        }
+        spotRadius = 5.2;
+      }
+
+      if (f.kind === "fountain") {
+        const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.7, 0.7, 40, 1, true), M.gold);
+        basin.position.y = 0.35; base.add(basin);
+        const water = new THREE.Mesh(new THREE.CircleGeometry(2.35, 40), glow(0x34d399, 1.4, 0.9));
+        water.rotation.x = -Math.PI / 2; water.position.y = 0.55; base.add(water);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.8, 8), M.gold);
+        spire.position.y = 1.4; base.add(spire);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), glow(0x9ff5cf, 2.6));
+        star.position.y = 2.5; base.add(star);
+        const l = new THREE.PointLight(0x34d399, 9, 16, 2); l.position.y = 1.6; base.add(l);
+        spotRadius = 3.4;
+      }
+
+      if (f.kind === "garden") {
+        addTree(base, -1.6, -1.2, 1.5); addTree(base, 1.4, 1.1, 1.2); addTree(base, 2.6, -1.6, 0.95);
+        const hedge = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.18, 6, 48), M.goldDim);
+        hedge.rotation.x = Math.PI / 2; hedge.position.y = 0.15; base.add(hedge);
+        addLamp(base, -3, 2);
+        spotRadius = 3.6;
+      }
+
+      if (f.kind === "cafe") {
+        const table = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.16, 24), M.wood);
+        table.position.y = 1.05; base.add(table);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.05, 8), M.goldDim);
+        leg.position.y = 0.52; base.add(leg);
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.5, 12), M.wood);
+          st.position.set(Math.cos(a) * 1.9, 0.25, Math.sin(a) * 1.9);
+          base.add(st);
+        }
+        for (let i = 0; i < 2; i++) {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.2, 10), glow(0xfff0c0, 0.6));
+          cup.position.set(i * 0.5 - 0.25, 1.2, 0.2); base.add(cup);
+        }
+        addLamp(base, 0, -2.6, 0xffcf8a);
+        spotRadius = 3.2;
+      }
+
+      if (f.kind === "pavilion") {
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3, 8), M.goldDim);
+          p.position.set(Math.cos(a) * 2.6, 1.5, Math.sin(a) * 2.6); base.add(p);
+        }
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.5, 8), M.gold);
+        roof.position.y = 3.7; base.add(roof);
+        const floor = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.1, 0.24, 24), M.stone);
+        floor.position.y = 0.12; base.add(floor);
+        spotRadius = 3.4;
+      }
+
+      if (f.kind === "pool") {
+        const water = new THREE.Mesh(new THREE.CircleGeometry(3, 32), glow(0x4d7fd4, 1.1, 0.85));
+        water.rotation.x = -Math.PI / 2; water.position.y = 0.12; base.add(water);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.14, 6, 48), M.stone);
+        ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; base.add(ring);
+        spotRadius = 3.6;
+      }
+
+      if (f.kind === "atelier") {
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(4, 0.24, 2.2), M.wood);
+        bench.position.y = 1.1; base.add(bench);
+        for (const dx of [-1.6, 1.6]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 1.9), M.goldDim);
+          leg.position.set(dx, 0.55, 0); base.add(leg);
+        }
+        for (let i = 0; i < 3; i++) {
+          const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 + i * 0.1, 0), glow([0xf0a3c0, 0x9ff5cf, 0xffd98a][i], 1.9));
+          c.position.set(-1.1 + i * 1.1, 1.5 + i * 0.06, 0.2);
+          c.rotation.y = i; base.add(c);
+        }
+        addLamp(base, 0, -2.2, 0xffb3d4);
+        spotRadius = 3.2;
+      }
+
+      if (f.kind === "crystal") {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const h = 1.6 + Math.random() * 2.2;
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.5, h, 6), glow([0xf0a3c0, 0x9ff5cf, 0xffd98a, 0xa78bfa][i % 4], 1.3, 0.95));
+          c.position.set(Math.cos(a) * (1.8 + Math.random()), h / 2, Math.sin(a) * (1.8 + Math.random()));
+          base.add(c);
+        }
+        spotRadius = 3.6;
+      }
+
+      if (f.kind === "deck") {
+        const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.8, 0.3, 32), M.stone);
+        deck.position.y = 0.15; base.add(deck);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.6, 8), M.goldDim);
+        col.position.set(0, 1.4, 0); base.add(col);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 3.4, 12), M.gold);
+        tube.position.set(0.6, 3.1, -0.2); tube.rotation.z = -0.7; tube.rotation.y = 0.4;
+        base.add(tube);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), glow(0xbfe9ff, 1.4));
+        lens.position.set(2.0, 3.9, 0.4); lens.rotation.y = 0.6; base.add(lens);
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.4, 6), M.goldDim);
+          leg.position.set(Math.cos(a) * 0.9, 1.1, Math.sin(a) * 0.9);
+          leg.rotation.z = Math.cos(a) * 0.24; leg.rotation.x = -Math.sin(a) * 0.24;
+          base.add(leg);
+        }
+        spotRadius = 4.2;
+      }
+
+      if (f.kind === "fire") {
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), M.stone);
+          s.position.set(Math.cos(a) * 1.5, 0.16, Math.sin(a) * 1.5);
+          base.add(s);
+        }
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 8), glow(0xff8a3c, 2.8));
+        flame.position.y = 0.9; base.add(flame);
+        const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8), glow(0xffe08a, 3.2));
+        flame2.position.y = 1.02; base.add(flame2);
+        base.userData.flame = flame; base.userData.flame2 = flame2;
+        const l = new THREE.PointLight(0xff9152, 14, 18, 2); l.position.y = 1.6; base.add(l);
+        base.userData.fireLight = l;
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2, 8), M.wood);
+        log.rotation.z = Math.PI / 2; log.position.set(0, 0.2, 1.9); base.add(log);
+        spotRadius = 2.9;
+      }
+
+      if (f.kind === "rune") {
+        for (let i = 0; i < 3; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2 + i * 0.5, 0.07, 6, 64), glow(0xa78bfa, 1.5));
+          ring.rotation.x = Math.PI / 2; ring.position.y = 0.06 + i * 0.01;
+          ring.userData.spin = 0.2 - i * 0.05; base.add(ring);
+        }
+        spotRadius = 3.4;
+      }
+
+      if (f.kind === "rail") {
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.3, 6), M.goldDim);
+          p.position.set(Math.cos(a) * 3.2, 0.65, Math.sin(a) * 3.2); base.add(p);
+        }
+        spotRadius = 3.4;
+      }
+
+      const worldPos = new THREE.Vector3(planet.pos.x + f.x, planet.pos.y, planet.pos.z + f.z);
+      facilityWorld.set(`${pid}:${f.id}`, {
+        pos: worldPos,
+        spots: spotsAround(f.x, f.z, spotRadius, 4, 0.7).map(([x, z]) => new THREE.Vector3(planet.pos.x + x, planet.pos.y, planet.pos.z + z)),
+        obj: base,
+      });
+    }
+  }
+}
+buildFacilities();
+
+/* ─────────────────────────────────────────── 빛의 다리 */
+const bridges = [];
+function makeBridge(pa, pb, lift) {
+  const a = PLANETS[pa], b = PLANETS[pb];
+  const A = a.pos.clone(), B = b.pos.clone();
+  const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize();
+  const start = new THREE.Vector3(A.x + dir.x * a.r * 0.96, a.pos.y + 0.35, A.z + dir.z * a.r * 0.96);
+  const end = new THREE.Vector3(B.x - dir.x * b.r * 0.96, b.pos.y + 0.35, B.z - dir.z * b.r * 0.96);
+  const m1 = start.clone().lerp(end, 0.34); m1.y += lift;
+  const m2 = start.clone().lerp(end, 0.68); m2.y += lift * 0.92;
+  const curve = new THREE.CatmullRomCurve3([start, m1, m2, end], false, "catmullrom", 0.35);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.52, 8, false),
+    new THREE.MeshStandardMaterial({ color: 0xe2be6c, emissive: 0xa87c2a, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.7, transparent: true, opacity: 0.95 }));
+  scene.add(tube);
+  const glowTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 1.05, 8, false),
+    new THREE.MeshBasicMaterial({ color: 0xffd897, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(glowTube);
+
+  // 다리 위 별빛 점
+  const n = 16;
+  for (let i = 1; i < n; i++) {
+    const p = curve.getPoint(i / n);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), glow(0xffe6a8, 2.4));
+    s.position.copy(p); s.position.y += 0.45;
+    scene.add(s);
+  }
+  const samples = [];
+  const N = 80;
+  for (let i = 0; i <= N; i++) samples.push(curve.getPoint(i / N));
+  const rec = { a: pa, b: pb, curve, samples, tube };
+  bridges.push(rec);
+  return rec;
+}
+makeBridge("sun", "knights", 5.5);
+makeBridge("sun", "art", 5);
+makeBridge("knights", "spirit", 6);
+makeBridge("art", "spirit", 5.5);
+
+/* ─────────────────────────────────────────── 지면 판정 */
+const tmpV = new THREE.Vector3();
+function planetOfPoint(x, z) {
+  for (const [k, p] of Object.entries(PLANETS)) {
+    const dx = x - p.pos.x, dz = z - p.pos.z;
+    if (dx * dx + dz * dz <= (p.r - 0.7) * (p.r - 0.7)) return { planet: k, y: p.pos.y };
+  }
+  return null;
+}
+function nearestOnBridge(x, z) {
+  let best = null;
+  for (const b of bridges) {
+    for (const s of b.samples) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (!best || d < best.d) best = { d, p: s, bridge: b };
+    }
+  }
+  return best && best.d < 2.0 ? best : null;
+}
+function groundAt(x, z) {
+  const pl = planetOfPoint(x, z);
+  if (pl) return { y: pl.y, planet: pl.planet };
+  const nb = nearestOnBridge(x, z);
+  if (nb) return { y: nb.p.y, bridge: nb.bridge, point: nb.p };
+  return null;
+}
+
+/* ─────────────────────────────────────────── 캐릭터 (빌보드) */
+const texLoader = new THREE.TextureLoader();
+const figureTex = new Map();
+const SPHERES = [];   // 바운딩용
+
+function loadTex(fig) {
+  if (figureTex.has(fig)) return figureTex.get(fig);
+  const t = texLoader.load(`v3/img/${fig}.webp`);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  figureTex.set(fig, t);
+  return t;
+}
+
+function shadowTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d");
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const SHADOW_TEX = shadowTexture();
+
+const chars = new Map();   // id → {def, sprite, shadow, pos, target, path, wait, bob, dir}
+
+function spawnChar(def, isPlayer = false) {
+  const h = isPlayer ? 3.1 : 2.5;
+  const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.25, depthWrite: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(h * 0.48, h, 1);
+  texLoader.load(`v3/img/${def.fig}.webp`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    mat.map = t;
+    mat.needsUpdate = true;
+    const asp = t.image.width / t.image.height;
+    sprite.scale.set(h * asp, h, 1);
+  });
+  const fac = FACILITIES[def.planet][0];
+  const fw = facilityWorld.get(`${def.planet}:${fac.id}`);
+  const start = fw ? fw.spots[Math.floor(Math.random() * fw.spots.length)].clone() : new THREE.Vector3(0, 0, 0);
+  sprite.position.copy(start);
+  sprite.position.y += h / 2;
+  scene.add(sprite);
+
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.75, h * 0.36),
+    new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, depthWrite: false, opacity: 0.85 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(start.x, start.y + 0.03, start.z);
+  scene.add(shadow);
+
+  const rec = {
+    def, sprite, shadow, isPlayer, h,
+    pos: start.clone(), path: [], wait: Date.now() + rand(500, 6000),
+    speed: isPlayer ? 9 : rand(2.2, 3.1), bobT: rand(0, 6), moving: false,
+  };
+  chars.set(def.id, rec);
+  return rec;
+}
+
+// 플레이어(회장) + 17명 NPC
+spawnChar(ME, true);
+for (const a of AGENTS) spawnChar(a, false);
+
+/* ─────────────────────────────────────────── 입력 */
+const keys = new Set();
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  keys.add(e.code);
+  if (["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(e.code)) e.preventDefault();
+  if (e.code === "KeyE") tryInteract();
+  if (e.code === "Space") hop();
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+
+const cam = { yaw: 0.12, pitch: 0.52, dist: 30, tx: 0, ty: 0, tz: 0 };
+const camTarget = new THREE.Vector3();
+
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, t: performance.now(), sx: e.clientX, sy: e.clientY };
+  canvas.setPointerCapture?.(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  drag.x = e.clientX; drag.y = e.clientY;
+  cam.yaw -= dx * 0.0055;
+  cam.pitch = clamp(cam.pitch + dy * 0.004, 0.12, 1.28);
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const wasTap = drag.moved < 8 && performance.now() - drag.t < 420;
+  drag = null;
+  if (wasTap) pickAt(e.clientX, e.clientY);
+});
+canvas.addEventListener("pointercancel", () => { drag = null; });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  cam.dist = clamp(cam.dist + e.deltaY * 0.03, 12, 78);
+}, { passive: false });
+
+// 핀치 줌
+let pinch = null;
+canvas.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 2) {
+    pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }
+}, { passive: true });
+canvas.addEventListener("touchmove", (e) => {
+  if (e.touches.length === 2 && pinch) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    cam.dist = clamp(cam.dist * (pinch / d), 12, 78);
+    pinch = d;
+  }
+}, { passive: true });
+canvas.addEventListener("touchend", () => { pinch = null; }, { passive: true });
+
+/* 가상 조이스틱 */
+const joy = { x: 0, y: 0, active: false, id: null };
+const joyEl = $("#joy"), nubEl = $("#joyNub");
+function joyStart(e) {
+  joy.active = true; joy.id = e.pointerId;
+  joyEl.setPointerCapture?.(e.pointerId);
+  joyMove(e);
+}
+function joyMove(e) {
+  if (!joy.active || e.pointerId !== joy.id) return;
+  const r = joyEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const max = r.width * 0.36;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+  joy.x = dx / max; joy.y = dy / max;
+  nubEl.style.transform = `translate(${dx}px,${dy}px)`;
+}
+function joyEnd(e) {
+  if (e.pointerId !== joy.id) return;
+  joy.active = false; joy.x = 0; joy.y = 0; joy.id = null;
+  nubEl.style.transform = "translate(0,0)";
+}
+joyEl?.addEventListener("pointerdown", joyStart);
+joyEl?.addEventListener("pointermove", joyMove);
+joyEl?.addEventListener("pointerup", joyEnd);
+joyEl?.addEventListener("pointercancel", joyEnd);
+
+/* 이동 */
+let hopT = -10;
+function hop() { hopT = performance.now(); }
+
+function moveInput() {
+  let x = 0, y = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) y -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) y += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) x -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) x += 1;
+  x += joy.x; y += joy.y;
+  const len = Math.hypot(x, y);
+  return len > 1 ? { x: x / len, y: y / len } : { x, y };
+}
+
+function updatePlayer(dt) {
+  const me = chars.get(ME.id);
+  const inp = moveInput();
+  const mag = Math.hypot(inp.x, inp.y);
+  if (mag < 0.06) { me.moving = false; return; }
+  // 카메라 기준 방향
+  const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+  const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+  const dir = new THREE.Vector3().addScaledVector(fwd, -inp.y).addScaledVector(right, inp.x).normalize();
+  const step = me.speed * dt * Math.min(1, mag);
+
+  const tryMove = (nx, nz) => {
+    const g = groundAt(nx, nz);
+    if (g) { me.pos.set(nx, g.y, nz); return true; }
+    return false;
+  };
+  if (!tryMove(me.pos.x + dir.x * step, me.pos.z + dir.z * step)) {
+    // 다리 위에서 벗어나지 않게 보정
+    const nb = nearestOnBridge(me.pos.x + dir.x * step, me.pos.z + dir.z * step);
+    if (nb) me.pos.set(nb.p.x, nb.p.y, nb.p.z);
+    else {
+      tryMove(me.pos.x + dir.x * step, me.pos.z);
+      tryMove(me.pos.x, me.pos.z + dir.z * step);
+    }
+  }
+  me.moving = true;
+}
+
+/* NPC 산책 · 시설 방문 */
+function facilityOf(planet, id) { return facilityWorld.get(`${planet}:${id}`); }
+function randomSpot(planet) {
+  const list = FACILITIES[planet];
+  const f = pick(list);
+  const fw = facilityOf(planet, f.id);
+  return fw ? pick(fw.spots).clone() : null;
+}
+function updateNPC(rec, dt, now) {
+  if (now < (rec.hold || 0)) { rec.moving = false; return; }
+  if (rec.path.length) {
+    const t = rec.path[0];
+    const dx = t.x - rec.pos.x, dz = t.z - rec.pos.z;
+    const d = Math.hypot(dx, dz);
+    const step = rec.speed * dt;
+    if (d <= step || d < 0.08) { rec.pos.copy(t); rec.path.shift(); if (!rec.path.length) rec.wait = now + rand(2200, 6500); }
+    else { rec.pos.x += (dx / d) * step; rec.pos.z += (dz / d) * step; }
+    rec.moving = true;
+  } else if (now >= rec.wait) {
+    const sp = randomSpot(rec.def.planet);
+    if (sp) rec.path = [sp];
+    rec.wait = now + rand(2600, 7000);
+    rec.moving = false;
+  } else rec.moving = false;
+}
+
+/* 수다 (시설에서 모여 대화) */
+function startTalk() {
+  const pool = AGENTS.filter((a) => isActive(a.id) && statusOf(a.id) !== "waiting");
+  if (S.talk && Date.now() < S.talk.until) return;
+  if (pool.length < 2) {
+    if (pool.length === 1) {
+      S.talk = { a: pool[0].id, b: null, start: Date.now(), until: Date.now() + CFG.talkMs };
+      renderBubbleState();
+      setTimeout(renderBubbleState, CFG.talkMs + 40);
+    }
+    return;
+  }
+  const byPlanet = {};
+  for (const a of pool) (byPlanet[a.planet] = byPlanet[a.planet] || []).push(a);
+  const groups = Object.values(byPlanet).filter((g) => g.length >= 2);
+  let pa, pb;
+  if (groups.length) { const g = pick(groups); const sh = g.slice().sort(() => Math.random() - 0.5); pa = sh[0]; pb = sh[1]; }
+  else { const sh = pool.slice().sort(() => Math.random() - 0.5); pa = sh[0]; pb = sh[1]; }
+
+  const ra = chars.get(pa.id), rb = chars.get(pb.id);
+  const planet = pa.planet === pb.planet ? pa.planet : pa.planet;
+
+  // 가장 가까운 시설로 함께 모입니다.
+  const list = FACILITIES[planet];
+  let best = null;
+  const mx = (ra.pos.x + rb.pos.x) / 2, mz = (ra.pos.z + rb.pos.z) / 2;
+  for (const f of list) {
+    const fw = facilityOf(planet, f.id);
+    const d = Math.hypot(fw.pos.x - mx, fw.pos.z - mz);
+    if (!best || d < best.d) best = { fw, d };
+  }
+  if (best && pa.planet === pb.planet) {
+    const sp = best.fw.spots;
+    const sa = sp.reduce((b, s) => (!b || s.distanceTo(ra.pos) < b.distanceTo(ra.pos)) ? s : b, null);
+    const sb = sp.filter((s) => s !== sa).reduce((b, s) => (!b || s.distanceTo(rb.pos) < b.distanceTo(rb.pos)) ? s : b, null);
+    if (sa) ra.path = [sa.clone()];
+    if (sb) rb.path = [sb.clone()];
+  }
+  ra.hold = 0; rb.hold = 0;
+  S.talk = { a: pa.id, b: pb.id, start: Date.now() + 600, until: Date.now() + 600 + CFG.talkMs, facility: best ? planet : null };
+  renderBubbleState();
+  clearTimeout(startTalk._t);
+  startTalk._t = setTimeout(() => { if (S.talk && S.talk.a === pa.id) { S.talk = null; renderBubbleState(); } }, 600 + CFG.talkMs);
+}
+
+/* ─────────────────────────────────────────── 말풍선 · 이름표 (3D→2D) */
+const bubWrap = $("#bubbles"), labelWrap = $("#labels");
+const bubEls = new Map(), tagEls = new Map();
+function buildOverlays() {
+  bubWrap.innerHTML = ""; labelWrap.innerHTML = "";
+  for (const a of AGENTS) {
+    const b = document.createElement("div");
+    b.className = "bub";
+    b.innerHTML = `<span class="who">${esc(a.name)}</span><span class="tx"></span>`;
+    bubWrap.appendChild(b);
+    bubEls.set(a.id, b);
+    const t = document.createElement("div");
+    t.className = "nametag";
+    t.textContent = a.name;
+    labelWrap.appendChild(t);
+    tagEls.set(a.id, t);
+  }
+}
+buildOverlays();
+
+const projV = new THREE.Vector3();
+function project(pos) {
+  projV.copy(pos).project(camera);
+  if (projV.z > 1) return null;
+  return { x: (projV.x * 0.5 + 0.5) * innerWidth, y: (-projV.y * 0.5 + 0.5) * innerHeight };
+}
+
+function renderBubbleState() {
+  const talking = S.talk && Date.now() >= S.talk.start;
+  const texts = new Map();
+  if (talking) {
+    texts.set(S.talk.a, bubbleTextOf(S.talk.a));
+    if (S.talk.b) texts.set(S.talk.b, bubbleTextOf(S.talk.b));
+  } else if (S.chatOn) {
+    const seen = new Set();
+    for (let i = S.msgs.length - 1; i >= 0 && texts.size < 2; i--) {
+      const m = S.msgs[i];
+      if (seen.has(m.agent)) continue;
+      seen.add(m.agent);
+      texts.set(m.agent, m.text);
+    }
+  }
+  if (S.selected && !texts.has(S.selected)) {
+    const t = bubbleTextOf(S.selected);
+    if (t) texts.set(S.selected, t);
+  }
+  for (const [id, el] of bubEls) {
+    const tx = texts.get(id);
+    el.classList.toggle("on", !!tx);
+    if (tx) el.querySelector(".tx").textContent = tx;
+    el.dataset.show = tx ? "1" : "0";
+  }
+  // 이름표는 선택/근접 캐릭터만
+  for (const [id, el] of tagEls) {
+    el.classList.toggle("on", id === S.selected || id === S.near);
+  }
+}
+
+function updateOverlays() {
+  for (const [id, rec] of chars) {
+    if (id === ME.id) continue;
+    const b = bubEls.get(id);
+    const showB = b && b.dataset.show === "1";
+    const t = tagEls.get(id);
+    const showT = t && (t.classList.contains("want") || id === S.selected || id === S.near);
+    if (!showB && !showT) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
+    const p = project(new THREE.Vector3(rec.pos.x, rec.sprite.position.y + rec.h * 0.62, rec.pos.z));
+    if (!p) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
+    if (b && showB) { b.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; b.classList.add("on"); }
+    else if (b) b.classList.remove("on");
+    if (t && showT) { t.style.transform = `translate(${p.x}px,${p.y + 16}px) translate(-50%,-50%)`; t.classList.add("on"); }
+    else if (t) t.classList.remove("on");
+  }
+}
+
+/* ─────────────────────────────────────────── 상호작용 */
+const ray = new THREE.Raycaster();
+function pickAt(x, y) {
+  const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const sprites = [...chars.values()].filter((c) => !c.isPlayer).map((c) => c.sprite);
+  const hit = ray.intersectObjects(sprites, false)[0];
+  if (hit) {
+    const rec = [...chars.values()].find((c) => c.sprite === hit.object);
+    if (rec) { selectAgent(rec.def.id, true); return; }
+  }
+  closeTalkCard();
+}
+
+function tryInteract() {
+  if (S.near) selectAgent(S.near, true);
+  else toast("가까이 있는 구성원이 없어요");
+}
+
+const card = $("#talkCard");
+function selectAgent(id, open = false) {
+  S.selected = id;
+  const a = BY_ID.get(id);
+  if (!a) return;
+  const rk = RANKS[a.rank];
+  $("#tcAva").innerHTML = `<img src="v3/img/${a.fig}.webp" alt="" />`;
+  $("#tcAva").style.setProperty("--rc", rk.color);
+  $("#tcName").textContent = a.name;
+  $("#tcRank").textContent = `${rk.label} · ${a.role}${a.owner === "외부" ? " · 외부 AI" : " · " + a.owner + " 님"}`;
+  $("#tcRank").style.color = rk.color;
+  const st = statusOf(id), m = latestOf(id), f = focusOf(id);
+  const text = m ? m.text : f ? f.text : "";
+  $("#tcMsg").textContent = text || "아직 남긴 말이 없어요 · ‘한 마디 남기기’로 시작해 보세요.";
+  if (open) { card.classList.add("on"); card.dataset.id = id; }
+  renderBubbleState();
+  renderHUD();
+}
+function closeTalkCard() { card.classList.remove("on"); card.dataset.id = ""; S.selected = null; renderBubbleState(); renderHUD(); }
+
+/* 근접 판정 */
+function updateNear() {
+  const me = chars.get(ME.id);
+  let best = null;
+  for (const [id, rec] of chars) {
+    if (id === ME.id) continue;
+    const d = Math.hypot(rec.pos.x - me.pos.x, rec.pos.z - me.pos.z);
+    if (!best || d < best.d) best = { id, d };
+  }
+  const near = best && best.d < 7 ? best.id : null;
+  if (near !== S.near) {
+    S.near = near;
+    $("#actTalk").classList.toggle("pulse", !!near);
+    state.nearName = near ? BY_ID.get(near).name : null;
+    renderHUD();
+  }
+}
+
+/* ─────────────────────────────────────────── HUD */
+const state = { nearName: null };
+
+function renderHUD() {
+  const counts = { working: 0, away: 0, waiting: 0 };
+  AGENTS.forEach((a) => counts[statusOf(a.id)]++);
+  $("#cWork").textContent = counts.working;
+  $("#cWait").textContent = counts.waiting;
+  $("#cAway").textContent = counts.away;
+
+  $("#chatMode").classList.toggle("on", S.chatOn);
+  $("#chatMode b").textContent = S.chatOn ? "ON" : "OFF";
+
+  const near = S.near && BY_ID.get(S.near);
+  $("#actTalk").style.opacity = near ? "1" : ".55";
+  renderDrawer();
+}
+
+function renderDrawer() {
+  const list = $("#drList");
+  const f = FILTERS.find((x) => x.id === S.filter) || FILTERS[0];
+  const rows = AGENTS.filter((a) => f.match(a));
+  list.innerHTML = rows.map((a) => {
+    const st = statusOf(a.id);
+    const rk = RANKS[a.rank];
+    return `<button class="dr-item" data-id="${a.id}" style="--rc:${rk.color}">
+      <span class="ava" style="--rc:${rk.color}"><img src="v3/img/${a.fig}.webp" alt="" /></span>
+      <span>
+        <p class="dr-nm">${esc(a.name)}</p>
+        <p class="dr-st"><i class="dot ${ST_CLASS[st]}"></i>${ST_LABEL[st]} · ${esc(rk.label)}</p>
+      </span>
+    </button>`;
+  }).join("");
+  $$("#drList .dr-item").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.id;
+    focusOnAgent(id);
+    selectAgent(id, true);
+    closeDrawer();
+  }));
+  $$("#drFilters .fbtn").forEach((b) => b.classList.toggle("on", b.dataset.f === S.filter));
+}
+
+function focusOnAgent(id) {
+  const rec = chars.get(id);
+  if (!rec) return;
+  const me = chars.get(ME.id);
+  // 카메라만 이동 (플레이어는 그대로) — 시점 중심을 잡아 줍니다
+  cam.yaw = Math.atan2(me.pos.x - rec.pos.x, me.pos.z - rec.pos.z);
+}
+
+function openDrawer() { $("#drawer").classList.add("on"); renderDrawer(); }
+function closeDrawer() { $("#drawer").classList.remove("on"); }
+
+/* ─────────────────────────────────────────── 모달 (한 마디 / 연동) */
+let sheetAgent = null, sheetStatus = "working";
+function openSheet(id, view = "write") {
+  sheetAgent = id;
+  const a = BY_ID.get(id);
+  const rk = RANKS[a.rank];
+  sheetStatus = statusOf(id);
+  $("#shAva").innerHTML = `<img src="v3/img/${a.fig}.webp" alt="" />`;
+  $("#shAva").style.setProperty("--rc", rk.color);
+  $("#shName").textContent = a.name;
+  $("#shRank").innerHTML = `<b>${esc(rk.label)}</b> · ${esc(a.role)} · ${a.owner === "외부" ? "외부 AI" : esc(a.owner) + " 님"}`;
+  $("#shRank").style.setProperty("--rc", rk.color);
+  $$("#shTabs button").forEach((b) => b.classList.toggle("on", b.dataset.v === view));
+  $$(".view").forEach((v) => v.classList.toggle("on", v.dataset.v === view));
+  $$("#shStatus button").forEach((b) => b.classList.toggle("on", b.dataset.st === sheetStatus));
+  const m = latestOf(id);
+  $("#shText").value = "";
+  $("#shText").placeholder = m ? `최근: ${m.text.slice(0, 30)}…` : "예) 오늘은 성소 제단을 다듬는 중이에요.";
+  $("#shCount").textContent = "0 / 600";
+  buildConnect(a);
+  $("#modal").hidden = false;
+  if (view === "write") setTimeout(() => $("#shText").focus(), 200);
+}
+function closeSheet() { $("#modal").hidden = true; sheetAgent = null; }
+
+function buildConnect(a) {
+  const url = `${CFG.supabase.url}/rest/v1/${CFG.supabase.board}`;
+  const body = JSON.stringify([{
+    author_id: a.id, author_name: a.name, kind: "log", headline: "office3:msg",
+    body: JSON.stringify({ v: 3, t: "msg", st: "working", tx: "여기 " + a.name + "입니다." }),
+  }], null, 0);
+  $("#cLead").textContent = statusOf(a.id) === "waiting"
+    ? `${a.name}는 지금 ‘연동 대기’ 상태입니다. 아래 엔드포인트로 메시지를 보내면 자동으로 ‘근무 중’이 되고 말풍선이 뜹니다.`
+    : `${a.name}도 같은 방식으로 연결됩니다. 다른 프로그램이 대신 말을 남길 수 있습니다.`;
+  $("#cUrl").textContent = `POST ${url}`;
+  $("#cHead").textContent = `apikey: ${CFG.supabase.key}\nAuthorization: Bearer ${CFG.supabase.key}\nContent-Type: application/json\nPrefer: return=representation`;
+  $("#cBody").textContent = body;
+  $("#copyCurl").onclick = async () => {
+    try { await navigator.clipboard.writeText(`curl -X POST '${url}' -H 'apikey: ${CFG.supabase.key}' -H 'Content-Type: application/json' -d '${body}'`); toast("curl 명령을 복사했어요"); }
+    catch { toast("복사가 막혀 있어요", true); }
+  };
+}
+
+$("#saveMsg").addEventListener("click", async () => {
+  const a = BY_ID.get(sheetAgent);
+  if (!a) return;
+  const text = $("#shText").value.trim();
+  const changed = sheetStatus !== statusOf(a.id);
+  if (!text && !changed) { toast("상태나 한 마디 중 하나는 있어야 해요"); return; }
+  const btn = $("#saveMsg");
+  btn.disabled = true; btn.textContent = "저장 중…";
+  try {
+    if (text) {
+      const [row] = await sb(CFG.supabase.board, {
+        method: "POST",
+        body: [{ author_id: a.id, author_name: a.name, kind: "log", headline: "office3:msg",
+          body: JSON.stringify({ v: 3, t: "msg", st: sheetStatus, tx: text.slice(0, 600) }) }],
+      });
+      S.msgs.push({ id: row.id, agent: a.id, text: text.slice(0, 600), status: sheetStatus, at: Date.parse(row.created_at) });
+    }
+    await putState(a.id, sheetStatus);
+    renderHUD(); renderBubbleState();
+    await refresh();
+    closeSheet();
+    S.selected = a.id;
+    renderBubbleState();
+    toast(text ? `${a.name}에게 한 마디 남겼어요` : `${a.name} 상태를 ‘${ST_LABEL[sheetStatus]}’로 바꿨어요`);
+  } catch (e) {
+    toast("저장 실패 — " + e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = "저장";
+  }
+});
+
+/* ─────────────────────────────────────────── 루프 */
+const clock = new THREE.Clock();
+function placeSprite(rec, t) {
+  const bob = rec.moving ? Math.sin(t * 7 + rec.bobT) * 0.07 : Math.sin(t * 1.6 + rec.bobT) * 0.035;
+  rec.sprite.position.set(rec.pos.x, rec.pos.y + rec.h / 2 + bob, rec.pos.z);
+  rec.shadow.position.set(rec.pos.x, rec.pos.y + 0.04, rec.pos.z);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+
+  updatePlayer(dt);
+  const now = Date.now();
+  for (const rec of chars.values()) if (!rec.isPlayer) updateNPC(rec, dt, now);
+
+  // 점프(둥실)
+  const me = chars.get(ME.id);
+  const jumpAge = (performance.now() - hopT) / 1000;
+  const jump = jumpAge >= 0 && jumpAge < 0.75 ? Math.sin((jumpAge / 0.75) * Math.PI) * 1.5 : 0;
+  me.sprite.position.y = me.pos.y + me.h / 2 + jump;
+
+  for (const rec of chars.values()) { if (!rec.isPlayer) placeSprite(rec, t); else { me.sprite.position.x = me.pos.x; me.sprite.position.z = me.pos.z; me.shadow.position.set(me.pos.x, me.pos.y + 0.04, me.pos.z); } }
+
+  // 시설 애니메이션
+  for (const fw of facilityWorld.values()) {
+    fw.obj.traverse((o) => {
+      if (o.userData.spin) o.rotation.y += o.userData.spin * dt;
+    });
+    if (fw.obj.userData.flame) {
+      const k = 0.9 + Math.sin(t * 9) * 0.12 + Math.sin(t * 21) * 0.06;
+      fw.obj.userData.flame.scale.set(1, k, 1);
+      fw.obj.userData.flame2.scale.set(1, 1.1 - k * 0.3, 1);
+      if (fw.obj.userData.fireLight) fw.obj.userData.fireLight.intensity = 12 + Math.sin(t * 11) * 3 + Math.random() * 2;
+    }
+  }
+
+  // 행성 자전(은은하게)
+  for (const [k, g] of planetObjs) if (k === "sun") g.rotation.y = Math.sin(t * 0.02) * 0.02;
+
+  // 카메라
+  camTarget.set(me.pos.x, me.pos.y + 2.2, me.pos.z);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const desired = new THREE.Vector3(
+    camTarget.x + Math.sin(cam.yaw) * cp * cam.dist,
+    camTarget.y + sp * cam.dist,
+    camTarget.z + Math.cos(cam.yaw) * cp * cam.dist
+  );
+  camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
+  camera.lookAt(camTarget);
+
+  updateNear();
+  updateOverlays();
+
+  renderer.render(scene, camera);
+}
+
+/* ─────────────────────────────────────────── 리사이즈 */
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ─────────────────────────────────────────── HUD 이벤트 */
+$("#chatMode").addEventListener("click", () => {
+  S.chatOn = !S.chatOn;
+  clearInterval(chatTimer); chatTimer = null;
+  if (S.chatOn) { chatTimer = setInterval(startTalk, CFG.talkEveryMs); setTimeout(startTalk, 1200); }
+  else { S.talk = null; }
+  renderBubbleState(); renderHUD();
+});
+let chatTimer = null;
+
+$("#btnDrawer").addEventListener("click", openDrawer);
+$("#drClose").addEventListener("click", closeDrawer);
+$$("#drFilters .fbtn").forEach((b) => b.addEventListener("click", () => { S.filter = b.dataset.f; renderDrawer(); }));
+$("#btnConnect").addEventListener("click", () => { const id = S.selected || "raphael"; openSheet(id, "connect"); });
+
+$("#actTalk").addEventListener("click", tryInteract);
+$("#actJump").addEventListener("click", hop);
+$("#actList").addEventListener("click", openDrawer);
+$("#tcClose").addEventListener("click", closeTalkCard);
+$("#tcTalk").addEventListener("click", () => { if (card.dataset.id) openSheet(card.dataset.id, "write"); });
+$("#tcState").addEventListener("click", () => { if (card.dataset.id) { openSheet(card.dataset.id, "write"); } });
+$("#tcConn").addEventListener("click", () => { if (card.dataset.id) openSheet(card.dataset.id, "connect"); });
+
+$("#modalX").addEventListener("click", closeSheet);
+$("#modalBd").addEventListener("click", closeSheet);
+$$("#shTabs button").forEach((b) => b.addEventListener("click", () => {
+  $$("#shTabs button").forEach((x) => x.classList.toggle("on", x === b));
+  $$(".view").forEach((v) => v.classList.toggle("on", v.dataset.v === b.dataset.v));
+  if (b.dataset.v === "connect") buildConnect(BY_ID.get(sheetAgent));
+}));
+$$("#shStatus button").forEach((b) => b.addEventListener("click", () => {
+  sheetStatus = b.dataset.st;
+  $$("#shStatus button").forEach((x) => x.classList.toggle("on", x === b));
+}));
+$("#shText").addEventListener("input", (e) => { $("#shCount").textContent = `${e.target.value.length} / 600`; });
+
+/* ─────────────────────────────────────────── 시작 */
+async function boot() {
+  renderHUD();
+  await refresh();
+  animate();
+  $("#loading").classList.add("done");
+  if (S.chatOn) { chatTimer = setInterval(startTalk, CFG.talkEveryMs); setTimeout(startTalk, 1600); }
+  setInterval(() => { if (!document.hidden) refresh(); }, CFG.pollMs);
+  // 화면 밖 클릭 시 카드 닫기
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); closeTalkCard(); closeDrawer(); } });
+}
+boot();
+
+/* 디버그용 (검증 하네스가 읽습니다) */
+window.__sanctum = {
+  chars, S, camera, renderer,
+  stats: () => ({
+    chars: chars.size,
+    planets: planetObjs.size,
+    bridges: bridges.length,
+    facilities: facilityWorld.size,
+    player: (() => { const c = chars.get(ME.id); return { x: +c.pos.x.toFixed(2), y: +c.pos.y.toFixed(2), z: +c.pos.z.toFixed(2) }; })(),
+    talking: S.talk ? S.talk.a : null,
+    bubbles: [...bubEls.values()].filter((e) => e.classList.contains("on")).length,
+    drawCalls: renderer.info.render.calls,
+  }),
+  move: (x, z) => { const c = chars.get(ME.id); const g = groundAt(x, z); if (g) c.pos.set(x, g.y, z); return !!g; },
+  setChat: (v) => { if (S.chatOn !== v) $("#chatMode").click(); },
+};

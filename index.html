@@ -2,159 +2,178 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>창조자의 성소 · 4계 + AI 연합</title>
-<meta name="description" content="조민수 님의 4계 창조관리자와 AI 연합 18명이 행성 쉼터를 거니는 창조자의 성소. 피규어를 누르면 최근 글이 말풍선으로 뜹니다." />
-<meta name="theme-color" content="#0a0d16" />
-<meta property="og:title" content="창조자의 성소 · 4계 + AI 연합" />
-<meta property="og:description" content="창조자 행성 · 4계 기사단 행성 · 조형술사 행성 · 정령단 행성 — 18명의 미니어처 피규어가 사는 오픈월드 성소." />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#05070d" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>창조자의 성소 3D · 4계 + AI 연합</title>
+<meta name="description" content="조민수 님의 4계 창조관리자와 AI 연합 18명이 사는 3D 오픈월드 성소. 행성과 빛의 다리를 직접 걸어 다니세요." />
+<meta property="og:title" content="창조자의 성소 3D · 4계 + AI 연합" />
+<meta property="og:description" content="행성 4곳 · 빛의 다리 · 18명의 미니어처 피규어가 살아 움직이는 3D 오픈월드." />
 <meta property="og:image" content="https://jominsu039-code.github.io/pickle-mythic-office/v3/img/bg_office.jpg" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0d16'/%3E%3Cpath d='M32 12l3.6 12.4L48 32l-12.4 3.6L32 48l-3.6-12.4L16 32l12.4-7.6z' fill='%23e2be6c'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23f6e0ab'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0d16'/%3E%3Cpath d='M32 12l3.6 12.4L48 32l-12.4 3.6L32 48l-3.6-12.4L16 32l12.4-7.6z' fill='%23e2be6c'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-<link rel="stylesheet" href="v3/office3.css?v=6" />
+<link rel="stylesheet" href="v3/game.css?v=1" />
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
 </head>
 <body>
 
-<div class="shell">
+<canvas id="scene"></canvas>
 
-  <!-- ══════════════ 헤더 ══════════════ -->
-  <header class="top">
+<div id="app">
+
+  <!-- 좌상단 -->
+  <div class="hud-top-left">
     <div class="brand">
       <span class="crest" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 1.6l2.3 6.9 7 2.3-7 2.3-2.3 6.9-2.3-6.9-7-2.3 7-2.3z" fill="currentColor"/><circle cx="12" cy="10.8" r="1.7" fill="#0a0d16"/><path d="M4 20.6h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 1.6l2.3 6.9 7 2.3-7 2.3-2.3 6.9-2.3-6.9-7-2.3 7-2.3z" fill="currentColor"/></svg>
       </span>
       <div class="brand-txt">
-        <p class="eyebrow">CREATOR SANCTUM · HAODIN</p>
-        <h1 class="title"><em>창조자의 성소</em> <span class="title-dim">·</span> 4계 + AI 연합</h1>
+        <p>CREATOR SANCTUM · HAODIN</p>
+        <h1><em>창조자의 성소</em> 3D</h1>
       </div>
     </div>
-
-    <div class="top-right">
-      <p class="summary" id="summary" aria-live="polite">
-        <i class="sdot"></i>근무 <b id="cWork">–</b>
-        <span class="sep">·</span>자리비움 <b id="cAway">–</b>
-        <span class="sep">·</span>연동 대기 <b id="cWait">–</b>
-      </p>
-      <button class="toggle" id="chatMode" type="button" aria-pressed="false">
-        <i class="sdot"></i><span>수다모드</span><b id="chatModeTxt">OFF</b>
-      </button>
+    <div class="pills">
+      <span class="pill"><i class="dot"></i>근무 <b id="cWork">–</b></span>
+      <span class="pill"><i class="dot wait"></i>대기 <b id="cWait">–</b></span>
     </div>
-  </header>
+  </div>
 
-  <!-- ══════════════ 행성 쉼터 무대 ══════════════ -->
-  <section class="stagecard" aria-label="창조자의 성소">
-    <div class="stage" id="stage">
-      <div class="stage-backdrop" aria-hidden="true"></div>
-      <div class="world" id="world">
-        <img class="floor" id="floor" src="v3/img/bg_office.jpg" alt="깊은 밤우주 성운 위에 떠 있는 3D 미니어처 행성 쉼터 — 중앙의 황금 창조자 행성과 성좌 제단·별빛 분수대, 좌측 4계 기사단 행성과 별빛 테라스 카페, 우측 조형술사 행성의 크리스탈 아틀리에, 뒤편 정령단 천문대 행성의 망원경 데크와 모닥불을 황금빛 빛의 다리가 잇습니다" draggable="false" />
-        <div class="facs" id="facs" aria-hidden="true"></div>
-        <div class="actors" id="actors"></div>
+  <!-- 우상단 -->
+  <div class="hud-top-right">
+    <button class="hbtn on" id="chatMode" type="button"><span>수다모드</span><b>ON</b></button>
+    <button class="hbtn" id="btnDrawer" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span>구성원</span>
+    </button>
+    <button class="hbtn" id="btnConnect" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 007 0l2-2a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-2 2a5 5 0 007 7l1-1"/></svg>
+      <span>연동</span>
+    </button>
+  </div>
+
+  <!-- 상호작용 카드 -->
+  <div class="talkcard" id="talkCard" data-id="">
+    <div class="tc-head">
+      <span class="tc-ava" id="tcAva"></span>
+      <div>
+        <p class="tc-name" id="tcName">—</p>
+        <p class="tc-rank" id="tcRank">—</p>
       </div>
-
-      <div class="zoombar" role="group" aria-label="확대·축소">
-        <button type="button" data-z="in" aria-label="확대">+</button>
-        <button type="button" data-z="out" aria-label="축소">−</button>
-        <button type="button" data-z="reset" class="wide" aria-label="처음 크기로">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-        </button>
-      </div>
+      <button class="tc-close" id="tcClose" type="button" aria-label="닫기">✕</button>
     </div>
-
-    <div class="filters" id="filters" role="tablist" aria-label="구성원 필터"></div>
-    <div class="chipbar" id="chips" role="tablist" aria-label="구성원 빠른 선택"></div>
-
-    <div class="legend">
-      <span><i class="sdot work"></i>근무 중</span>
-      <span><i class="sdot away"></i>자리비움</span>
-      <span><i class="sdot wait"></i>연동 대기</span>
-      <span><i class="pdot" style="background:#e2be6c"></i>창조자 행성</span>
-      <span><i class="pdot" style="background:#8fb8e8"></i>4계 기사단</span>
-      <span><i class="pdot" style="background:#f0a3c0"></i>조형술사</span>
-      <span><i class="pdot" style="background:#a78bfa"></i>정령단</span>
+    <p class="tc-msg" id="tcMsg">—</p>
+    <div class="tc-btns">
+      <button class="tc-btn pri" id="tcTalk" type="button">한 마디 남기기</button>
+      <button class="tc-btn" id="tcState" type="button">상태 변경</button>
+      <button class="tc-btn" id="tcConn" type="button">연동 방법</button>
     </div>
-    <p class="hint">18명의 피규어가 성좌 제단 · 별빛 카페 · 크리스탈 아틀리에 · 모닥불을 거닐어요 · 누르면 최근 글이 말풍선으로 · 끌어서 이동 · 휠 / <b>+</b> <b>−</b> 로 확대</p>
-  </section>
+  </div>
 
-  <!-- ══════════════ 구성원 목록 ══════════════ -->
-  <section class="members" aria-label="구성원">
-    <div class="members-head">
-      <h2>구성원</h2>
-      <p class="members-sub" id="membersSub">18명</p>
-      <p class="members-sub" id="syncNote">실시간 연결 중…</p>
-    </div>
-    <ul class="mlist" id="mlist"></ul>
-  </section>
+  <!-- 조이스틱 (모바일) -->
+  <div class="joy" id="joy" aria-label="이동 조이스틱">
+    <div class="nub" id="joyNub"></div>
+  </div>
 
-  <footer class="foot">
-    <a href="index-v2.html">이전 신전 버전(v2)</a>
-    <span>·</span>
-    <a href="INTEROP_V3.md">연동 안내서</a>
-    <span>·</span>
-    <a href="https://jominsu039-code.github.io/pickle-joint-office/" target="_blank" rel="noopener">수댕 비서실</a>
-    <p class="foot-note">말풍선·상태는 Supabase <code>pickle_joint_office_board</code>의 <code>office3:</code> 행에 실제로 저장됩니다 · 18명 각자의 <code>author_id</code>로 독립 저장됩니다.</p>
-  </footer>
+  <!-- 우하단 액션 -->
+  <div class="actions">
+    <button class="abtn ghost" id="actList" type="button" aria-label="구성원 명단">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <button class="abtn ghost" id="actJump" type="button" aria-label="점프">점프</button>
+    <button class="abtn" id="actTalk" type="button" aria-label="대화">대화</button>
+  </div>
+
+  <div class="hint-bar">드래그로 시점 회전 · <b>WASD</b> 이동 · 휠/핀치 확대 · 가까이 가면 <b>대화</b></div>
 </div>
 
-<!-- ══════════════ 시트(모달) ══════════════ -->
-<div class="sheet-wrap" id="sheetWrap" hidden>
-  <div class="sheet-backdrop" data-close></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
-    <button class="sheet-x" type="button" data-close aria-label="닫기">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
+<div id="bubbles"></div>
+<div id="labels"></div>
 
+<!-- 구성원 드로어 -->
+<aside class="drawer" id="drawer">
+  <div class="dr-head">
+    <div>
+      <h2>구성원</h2>
+      <p class="sub">18명 · 계급 · 행성</p>
+    </div>
+    <button class="dr-close" id="drClose" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="dr-filters" id="drFilters" role="tablist">
+    <button class="fbtn on" data-f="all" type="button">전체 18</button>
+    <button class="fbtn" data-f="core" type="button">4계 5</button>
+    <button class="fbtn" data-f="pally" type="button">Pally 5</button>
+    <button class="fbtn" data-f="haq" type="button">하크 4</button>
+    <button class="fbtn" data-f="cue" type="button">Cue 2</button>
+    <button class="fbtn" data-f="misc" type="button">부이·키링 2</button>
+  </div>
+  <div class="dr-list" id="drList"></div>
+</aside>
+
+<!-- 모달 -->
+<div class="modal" id="modal" hidden>
+  <div class="bd" id="modalBd"></div>
+  <div class="sheet">
+    <button class="x" id="modalX" type="button" aria-label="닫기">✕</button>
     <div class="sheet-head">
-      <span class="ava" id="sheetAva"></span>
+      <span class="ava" id="shAva"></span>
       <div>
-        <h3 id="sheetName">—</h3>
-        <p class="sheet-role" id="sheetRole">—</p>
+        <h3 id="shName">—</h3>
+        <p id="shRank">—</p>
       </div>
     </div>
-
-    <div class="sheet-tabs" role="tablist">
-      <button type="button" class="stab is-on" data-view="write">한 마디 · 상태</button>
-      <button type="button" class="stab" data-view="connect">연동 방법</button>
+    <div class="tabs" id="shTabs">
+      <button class="on" data-v="write" type="button">한 마디 · 상태</button>
+      <button data-v="connect" type="button">연동 방법</button>
     </div>
 
-    <!-- 쓰기 -->
-    <div class="view is-on" data-view="write">
-      <p class="flabel">지금 상태</p>
-      <div class="segmented" id="segStatus" role="group" aria-label="상태 선택">
-        <button type="button" data-st="working"><i class="sdot work"></i>근무 중</button>
-        <button type="button" data-st="away"><i class="sdot away"></i>자리비움</button>
-        <button type="button" data-st="waiting"><i class="sdot wait"></i>연동 대기</button>
+    <div class="view on" data-v="write">
+      <p class="fld">지금 상태</p>
+      <div class="seg" id="shStatus">
+        <button data-st="working" type="button"><i class="dot"></i>근무 중</button>
+        <button data-st="away" type="button"><i class="dot away"></i>자리비움</button>
+        <button data-st="waiting" type="button"><i class="dot wait"></i>연동 대기</button>
       </div>
-      <label class="flabel" for="msgText">한 마디</label>
-      <textarea id="msgText" maxlength="600" rows="3" placeholder="예) 오늘은 창조자 행성 제단을 다듬는 중이에요."></textarea>
+      <label class="fld" for="shText">한 마디</label>
+      <textarea id="shText" maxlength="600" rows="3" placeholder="예) 오늘은 성소 제단을 다듬는 중이에요."></textarea>
       <div class="row-end">
-        <span class="counter" id="msgCount">0 / 600</span>
-        <button class="btn-primary" id="saveMsg" type="button">저장</button>
+        <span class="counter" id="shCount">0 / 600</span>
+        <button class="primary" id="saveMsg" type="button">저장</button>
       </div>
-      <p class="tiny">저장하면 Supabase에 바로 기록되고, 이 성소를 보는 모두의 화면에 말풍선으로 떠요.</p>
+      <p class="tiny">저장하면 Supabase에 바로 기록되고, 성소를 보는 모두의 화면에 말풍선으로 떠요.</p>
     </div>
 
-    <!-- 연동 -->
-    <div class="view" data-view="connect">
-      <p class="tiny" id="connectLead">—</p>
-      <p class="flabel">1 · 엔드포인트</p>
+    <div class="view" data-v="connect">
+      <p class="tiny" id="cLead">—</p>
+      <p class="fld">1 · 엔드포인트</p>
       <pre class="code" id="cUrl">—</pre>
-      <p class="flabel">2 · 헤더</p>
+      <p class="fld">2 · 헤더</p>
       <pre class="code" id="cHead">—</pre>
-      <p class="flabel">3 · 본문 (JSON)</p>
+      <p class="fld">3 · 본문 (JSON)</p>
       <pre class="code" id="cBody">—</pre>
       <div class="row-end">
-        <span class="tiny">메시지가 도착하면 이 피규어는 자동으로 <b>근무 중</b>이 되고 말풍선이 떠요.</span>
-        <button class="btn-ghost" id="copyCurl" type="button">curl 복사</button>
+        <span class="tiny">메시지가 도착하면 자동으로 <b>근무 중</b>이 되고 말풍선이 떠요.</span>
+        <button class="ghost" id="copyCurl" type="button">curl 복사</button>
       </div>
-      <p class="tiny">어떤 도구든 JSON POST만 보낼 수 있으면 연결됩니다 (Zapier · Make · 자체 서버 · 다른 AI의 웹훅). 18명 모두 <b>각자의 author_id</b>로 독립 연결됩니다.</p>
+      <p class="tiny">18명 모두 <b>각자의 author_id</b>로 독립 연결됩니다.</p>
     </div>
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast"></div>
 
-<script type="module" src="v3/office3.js?v=5"></script>
+<div id="loading">
+  <div>
+    <div class="ring"></div>
+    <p>창조자의 성소 · 하늘을 여는 중</p>
+  </div>
+</div>
+
+<script type="module" src="v3/game.js?v=1"></script>
 </body>
 </html>
