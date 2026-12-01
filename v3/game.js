@@ -209,7 +209,6 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = false;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 const scene = new THREE.Scene();
@@ -2243,10 +2242,6 @@ function animate() {
   updateOverlays();
 
   camLight.position.set(camera.position.x, camera.position.y, camera.position.z);
-
-  // 그림자는 3프레임마다 갱신 (비용 절감)
-  frameNo = (frameNo + 1) % 3;
-  if (frameNo === 0) renderer.shadowMap.needsUpdate = true;
 
   // 그림자 카메라가 플레이어를 따라갑니다 (좁은 범위 → 선명한 그림자)
   key.position.set(meRec.pos.x + 30, meRec.pos.y + 40, meRec.pos.z + 26);
