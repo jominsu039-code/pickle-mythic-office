@@ -437,7 +437,7 @@ try {
     + " · Play 스토어에서 Android System WebView·Chrome 업데이트 후 다시 열어 주세요.", "err", true);
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, APP_UA ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, APP_UA ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
@@ -533,7 +533,7 @@ function buildComposer() {
     );
     const c = new EffectComposer(renderer, rt);
     c.addPass(new RenderPass(scene, camera));
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.5 : 0.52, 0.45, 0.86);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(MOBILE ? innerWidth / 2 : innerWidth, MOBILE ? innerHeight / 2 : innerHeight), MOBILE ? 0.5 : 0.52, 0.45, 0.86);
     bloomPass.enabled = diag.stage === 0;
     c.addPass(bloomPass);
     c.addPass(new OutputPass());
@@ -567,10 +567,10 @@ function applyStage(n, why) {
   __stageInit = true;
   diag.stage = next;
   if (why && changed) {
-    diag.reasons.push(why);
+    if (diag.reasons[diag.reasons.length - 1] !== why) diag.reasons.push(why);
     reportNative("화질 " + next + "(" + STAGES[next] + ")로 전환: " + why);
   }
-  const cap = next === 0 ? (APP_UA ? 1.75 : 2) : 1;
+  const cap = next === 0 ? (APP_UA ? 1.5 : 2) : 1;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = next < 2;
@@ -627,36 +627,52 @@ function canvasIsBlack() {
   } catch { return false; }
 }
 
-const selfCheck = { t0: 0, probes: 0, at: [2500, 4500, 7000, 9500], fpsT: 0, fpsN: 0, down: 0, done: false };
+const selfCheck = { t0: 0, probes: 0, at: [2500, 4500, 7000], fpsT: 0, fpsN: 0, down: 0, done: false };
 function resetSelfCheck() {
   selfCheck.t0 = performance.now(); selfCheck.probes = 0;
+  selfCheck.at = [2500, 4500, 7000];
   selfCheck.fpsT = selfCheck.t0; selfCheck.fpsN = 0; selfCheck.down = 0; selfCheck.done = false;
   diag.blackProbes = 0; diag.okDraw = false;
 }
 
+function giveUpBecauseBlack() {
+  selfCheck.done = true;
+  showDiag("3D 화면을 그리지 못했습니다 · GPU " + (diag.gpu || "확인 불가")
+    + (diag.reasons.length ? " · " + diag.reasons.slice(-2).join(" / ") : ""), "err", true);
+  reportNative("FATAL: 3D 캔버스 검음 · stage " + diag.stage + " · " + (diag.gpu || "gpu?") + " · " + diag.reasons.slice(-2).join(" / "));
+}
+
 function tickSelfCheck() {
-  if (NO_ADAPT || selfCheck.done) return;
+  if (NO_ADAPT) return;
   const now = performance.now();
   if (!selfCheck.t0) resetSelfCheck();
-  // 1) 첫 몇 초 — 캔버스가 정말 그려졌는지 (카메라가 자리를 잡고 프레임이 쌓인 뒤에 본다)
-  if (selfCheck.probes < selfCheck.at.length && now - selfCheck.t0 >= selfCheck.at[selfCheck.probes]) {
-    if (diag.drawn < 24) return;   // 아직 그릴 시간이 없었다 — 검다고 단정하지 않는다
+
+  // ── 1) 캔버스가 정말 그려졌는지 (카메라이 자리를 잡고 프레임이 쌓인 뒤에 본다)
+  if (!selfCheck.done && selfCheck.probes < selfCheck.at.length && now - selfCheck.t0 >= selfCheck.at[selfCheck.probes]) {
+    if (diag.drawn < 24) return;            // 아직 그릴 시간이 없었다 — 검다고 단정하지 않는다
     selfCheck.probes++;
-    if (canvasIsBlack()) {
-      diag.blackProbes++;
-      if (diag.blackProbes >= 2 && diag.stage < 3) {
-        diag.blackProbes = 0;
+    let lostNow = false;
+    try { lostNow = renderer.getContext().isContextLost(); } catch { /* */ }
+    if (lostNow) { diag.blackProbes = 0; return; }   // 컨텍스트 소실은 화질 문제가 아니다(재연결 대기)
+    if (!canvasIsBlack()) {
+      diag.blackProbes = 0;
+      if (!diag.okDraw && diag.stage > 0) showDiag(`3D 화면 복구 완료 · ${STAGES[diag.stage]} 모드`, "ok");
+      diag.okDraw = true;
+      selfCheck.done = true;               // 그려졌으니 감시를 끝낸다
+    } else if (++diag.blackProbes >= 2) {
+      diag.blackProbes = 0;
+      if (diag.stage < 3) {
         applyStage(diag.stage + 1, "캔버스가 검은 화면");
+        // 새 화질로 바뀌었으니 짧게 다시 확인한다
+        selfCheck.t0 = now; selfCheck.probes = 0; selfCheck.at = [1800, 3800];
+        return;
       }
-    } else { diag.blackProbes = 0; diag.okDraw = true; }
-    if (selfCheck.probes === selfCheck.at.length && !diag.okDraw) {
-      selfCheck.done = true;
-      showDiag("3D 화면을 그리지 못했습니다 · GPU " + (diag.gpu || "확인 불가")
-        + (diag.reasons.length ? " · " + diag.reasons.slice(-2).join(" / ") : ""), "err", true);
-      reportNative("FATAL: 3D 캔버스 검음 · stage " + diag.stage + " · " + (diag.gpu || "gpu?") + " · " + diag.reasons.slice(-2).join(" / "));
+      giveUpBecauseBlack();
+      return;
     }
   }
-  // 2) 프레임이 너무 느리면 화질을 한 단계 더 낮춘다
+
+  // ── 2) 프레임이 너무 느리면 화질을 한 단계 더 낮춘다
   selfCheck.fpsN++;
   if (now - selfCheck.fpsT >= 2000 && diag.drawn > 30) {
     diag.fps = Math.round(selfCheck.fpsN * 1000 / (now - selfCheck.fpsT));
@@ -681,6 +697,8 @@ function askRestore() {
 canvas.addEventListener("webglcontextlost", (e) => {
   diag.lost++;
   try { e.preventDefault(); } catch { /* */ }
+  // 컨텍스트를 잃은 캔버스는 하얗게 남는 기기가 있다 — 숨겨서 어두운 배경과 안내를 보여 준다
+  canvas.style.opacity = "0";
   showDiag("GPU 컨텍스트가 끊겼습니다 — 3D 를 자동으로 다시 연결하는 중…", "warn", true);
   reportNative("webglcontextlost #" + diag.lost + " · " + (diag.gpu || "gpu?"));
   setTimeout(askRestore, 700);
@@ -696,6 +714,7 @@ canvas.addEventListener("webglcontextlost", (e) => {
 }, false);
 canvas.addEventListener("webglcontextrestored", () => {
   diag.restored++;
+  canvas.style.opacity = "";
   reportNative("webglcontextrestored · stage " + diag.stage);
   buildComposer();
   onViewportChange();
@@ -2581,7 +2600,7 @@ function onViewportChange() {
   const changed = w !== __lastW || h !== __lastH;
   __lastW = w; __lastH = h;
   const d = fitFov();
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, diag.stage === 0 ? (APP_UA ? 1.75 : 2) : 1));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, diag.stage === 0 ? (APP_UA ? 1.5 : 2) : 1));
   renderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
   syncHudBoxes();

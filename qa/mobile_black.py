@@ -61,6 +61,7 @@ INIT = {
       })();
     """,
     "ctxlost": "",
+    "blackpipe": "",
 }
 
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1"],
@@ -85,6 +86,11 @@ try:
         except Exception as e:
             logs.append(f"NO __sanctum: {e}")
         time.sleep(5.0)
+        if mode == "blackpipe":
+            # 후처리(composer) 출력만 검게 만든다 — 화질 자동 강등이 실제로 살려내는지 보는 시험
+            pg.evaluate("""() => { const S = window.__sanctum;
+                S.composer.render = function () { const r = S.renderer; r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(true, true, true); }; }""")
+            time.sleep(11.0)
         if mode == "ctxlost":
             pg.evaluate("""() => { const c = document.querySelector('#scene'); const gl = c.getContext('webgl2');
                 const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }""")
