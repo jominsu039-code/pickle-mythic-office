@@ -153,10 +153,15 @@ img{display:block;max-width:100%}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:8}
 .nametag{
   position:absolute;left:0;top:0;transform:translate(-50%,-50%);
-  padding:2px 7px;border-radius:999px;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 7px 2px 5px;border-radius:999px;white-space:nowrap;
   background:rgba(9,13,22,.78);box-shadow:inset 0 0 0 1px rgba(226,190,108,.28);
   font-size:9px;font-weight:800;color:var(--gold-2);opacity:0;transition:opacity .2s;
 }
+/* 발밑 상태 원 대신 이름표의 작은 상태 점 (근무·자리비움·연동 대기) */
+.nametag .stdot{width:5px;height:5px;border-radius:50%;background:var(--wait);flex:0 0 5px}
+.nametag[data-st="working"] .stdot{background:var(--work);box-shadow:0 0 6px rgba(63,214,160,.85)}
+.nametag[data-st="away"] .stdot{background:var(--away)}
 .nametag.on{opacity:1}
 
 /* ───────── 상호작용 카드 ───────── */

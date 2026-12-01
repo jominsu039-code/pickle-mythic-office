@@ -1266,7 +1266,9 @@ function buildOverlays() {
     bubEls.set(a.id, b);
     const t = document.createElement("div");
     t.className = "nametag";
-    t.textContent = a.name;
+    t.appendChild(el2("i", "stdot"));
+    t.appendChild(document.createTextNode(a.name));
+    t.dataset.st = a.status || "waiting";
     labelWrap.appendChild(t);
     tagEls.set(a.id, t);
   }
@@ -1307,9 +1309,11 @@ function renderBubbleState() {
     if (tx) el.querySelector(".tx").textContent = tx;
     el.dataset.show = tx ? "1" : "0";
   }
-  // 이름표는 선택/근접 캐릭터만
+  // 이름표는 선택/근접 캐릭터만 (점 색 = 상태)
   for (const [id, el] of tagEls) {
     el.classList.toggle("on", id === S.selected || id === S.near);
+    const st = statusOf(id);
+    if (el.dataset.st !== st) el.dataset.st = st;
   }
 }
 
