@@ -39,10 +39,10 @@ const RANKS = {
 
 /* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표) */
 const PLANETS = {
-  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x7a5c24, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
-  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x24304a, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
-  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x46284a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2b2550, pos: new THREE.Vector3(2, 24, -98),     r: 21 },
+  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x4c3a18, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
+  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x1d2740, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
+  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x35203a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x211d3e, pos: new THREE.Vector3(2, 24, -98),     r: 21 },
 };
 
 const FACILITIES = {
@@ -558,10 +558,10 @@ function groundTexture() {
   const S = 1024;
   const c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d");
-  x.fillStyle = "#2a2135"; x.fillRect(0, 0, S, S);
+  x.fillStyle = "#151220"; x.fillRect(0, 0, S, S);
   // 흙 알갱이
   for (let i = 0; i < 26000; i++) {
-    const v = 90 + Math.random() * 120;
+    const v = 60 + Math.random() * 120;
     x.fillStyle = `rgba(${v + 40},${v + 8},${v - 34},${0.05 + Math.random() * 0.2})`;
     x.beginPath(); x.arc(Math.random() * S, Math.random() * S, Math.random() * 3.2, 0, 7); x.fill();
   }
@@ -576,7 +576,7 @@ function groundTexture() {
   }
   // 균열 · 금맥
   for (let i = 0; i < 34; i++) {
-    x.strokeStyle = `rgba(226,190,108,${0.05 + Math.random() * 0.12})`;
+    x.strokeStyle = `rgba(226,190,108,${0.08 + Math.random() * 0.2})`;
     x.lineWidth = 0.8 + Math.random() * 2.2;
     x.beginPath();
     let px = Math.random() * S, py = Math.random() * S;
@@ -585,7 +585,7 @@ function groundTexture() {
     x.stroke();
   }
   // 타일 격자
-  x.strokeStyle = "rgba(226,190,108,.16)"; x.lineWidth = 2;
+  x.strokeStyle = "rgba(226,190,108,.30)"; x.lineWidth = 2.4;
   for (let i = 0; i <= 8; i++) {
     const p = i * (S / 8);
     x.beginPath(); x.moveTo(p, 0); x.lineTo(p, S); x.stroke();
@@ -742,6 +742,13 @@ function buildPlanet(key_, def) {
     mound.castShadow = true; mound.receiveShadow = true;
     g.add(mound);
   }
+
+  /* 대기 헤일로 — 행성 가장자리 광 */
+  const atmo = new THREE.Mesh(new THREE.RingGeometry(def.r * 0.99, def.r * 1.16, 96),
+    new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.13, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  atmo.rotation.x = -Math.PI / 2;
+  atmo.position.y = 0.02;
+  g.add(atmo);
 
   /* 떠다니는 등불 */
   for (let i = 0; i < 5; i++) {
@@ -2206,7 +2213,7 @@ function animate() {
   camLight.position.set(camera.position.x, camera.position.y, camera.position.z);
 
   // 그림자 카메라가 플레이어를 따라갑니다 (좁은 범위 → 선명한 그림자)
-  key.position.set(meRec.pos.x + 34, meRec.pos.y + 58, meRec.pos.z + 30);
+  key.position.set(meRec.pos.x + 30, meRec.pos.y + 40, meRec.pos.z + 26);
   key.target.position.set(meRec.pos.x, meRec.pos.y, meRec.pos.z);
   key.target.updateMatrixWorld();
   warmFill.position.set(meRec.pos.x, meRec.pos.y + 24, meRec.pos.z);
