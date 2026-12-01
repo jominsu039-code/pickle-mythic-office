@@ -320,6 +320,7 @@ const M = {
 const glow = (hex, i = 1.6, op = 1) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.4, metalness: 0.2, transparent: op < 1, opacity: op });
 
 /* ─────────────────────────────────────────── 행성 만들기 */
+const floaters = [];
 const planetObjs = new Map();
 function buildPlanet(key_, def) {
   const g = new THREE.Group();
@@ -337,12 +338,12 @@ function buildPlanet(key_, def) {
     g.add(inlay);
   }
 
-  const under = new THREE.Mesh(new THREE.ConeGeometry(def.r * 0.94, def.r * 0.75, 48, 3, true), M.under);
-  under.rotation.x = Math.PI;
-  under.position.y = -1.1 - def.r * 0.37;
+  const under = new THREE.Mesh(new THREE.SphereGeometry(def.r * 0.94, 48, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.under);
+  under.position.y = -1.0;
+  under.scale.y = 1.25;
   g.add(under);
-  const rootRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.42, 0.22, 6, 48), M.goldDim);
-  rootRing.rotation.x = Math.PI / 2; rootRing.position.y = -1.1 - def.r * 0.74;
+  const rootRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.3, 0.22, 6, 48), M.goldDim);
+  rootRing.rotation.x = Math.PI / 2; rootRing.position.y = -1.0 - def.r * 1.16;
   g.add(rootRing);
 
   const rimRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.995, 0.3, 8, 128), M.gold);
@@ -357,6 +358,19 @@ function buildPlanet(key_, def) {
   const halo = new THREE.Mesh(new THREE.CircleGeometry(def.r * 0.99, 64), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02;
   g.add(halo);
+
+  // 떠다니는 등불 + 행성 중심광
+  for (let i = 0; i < 6; i++) {
+    const a = Math.random() * Math.PI * 2, rr = def.r * (0.25 + Math.random() * 0.65);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), glow(def.color, 3.2));
+    l.position.set(Math.cos(a) * rr, 4 + Math.random() * 5, Math.sin(a) * rr);
+    l.userData.float = { base: l.position.y, ph: Math.random() * 6.28 };
+    floaters.push(l);
+    g.add(l);
+  }
+  const pl = new THREE.PointLight(def.color, 10, def.r * 2.6, 2);
+  pl.position.set(0, 7, 0);
+  g.add(pl);
 
   // 테두리 난간 + 기둥
   const rail = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.93, 0.12, 6, 96), M.goldDim);
@@ -380,10 +394,15 @@ for (const [k, d] of Object.entries(PLANETS)) buildPlanet(k, d);
 /* 행성 표면 위 장식 (나무·기둥·랜턴) */
 function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
   const tr = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 1.1 * s, 6), M.wood);
-  trunk.position.y = 0.55 * s; tr.add(trunk);
-  const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 * s, 0), new THREE.MeshStandardMaterial({ color: tone, roughness: 0.8, metalness: 0.35, emissive: new THREE.Color(tone).multiplyScalar(0.12) }));
-  leaf.position.y = 1.7 * s; tr.add(leaf);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.16 * s, 1.2 * s, 6), M.wood);
+  trunk.position.y = 0.6 * s; tr.add(trunk);
+  const leafMat = new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.45, emissive: new THREE.Color(tone).multiplyScalar(0.22), flatShading: true });
+  const l1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 * s, 0), leafMat);
+  l1.position.y = 1.45 * s; tr.add(l1);
+  const l2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34 * s, 0), leafMat);
+  l2.position.set(0.28 * s, 1.85 * s, -0.12 * s); tr.add(l2);
+  const l3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26 * s, 0), leafMat);
+  l3.position.set(-0.3 * s, 1.78 * s, 0.16 * s); tr.add(l3);
   tr.position.set(x, 0, z);
   parent.add(tr);
 }
@@ -1248,6 +1267,12 @@ function animate() {
 
   // 행성 자전(은은하게)
   for (const [k, g] of planetObjs) if (k === "sun") g.rotation.y = Math.sin(t * 0.02) * 0.02;
+
+  // 떠다니는 등불
+  for (const l of floaters) {
+    const f = l.userData.float;
+    l.position.y = f.base + Math.sin(t * 0.9 + f.ph) * 0.55;
+  }
 
   // 카메라
   camTarget.set(me.pos.x, me.pos.y + 2.2, me.pos.z);
