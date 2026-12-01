@@ -63,7 +63,7 @@ img{display:block;max-width:100%}
   position:absolute;right:14px;top:14px;display:flex;gap:6px;align-items:center;
 }
 .hbtn{
-  display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:12px;
+  display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:13px;
   background:linear-gradient(150deg,rgba(24,31,50,.9),rgba(11,15,26,.88));
   box-shadow:inset 0 0 0 1px var(--line-soft),0 12px 26px -20px #000;
   font-size:11.5px;font-weight:700;color:var(--ink-2);backdrop-filter:blur(10px);
@@ -71,7 +71,7 @@ img{display:block;max-width:100%}
 }
 .hbtn:hover{color:#fff;background:rgba(32,42,66,.95)}
 .hbtn:active{transform:scale(.96)}
-.hbtn svg{width:14px;height:14px;opacity:.9}
+.hbtn svg{width:18px;height:18px;opacity:.9}
 .hbtn.on{
   color:#c9ffe9;background:linear-gradient(150deg,rgba(52,211,153,.26),rgba(20,60,48,.5));
   box-shadow:inset 0 0 0 1px rgba(52,211,153,.55),0 0 22px -10px rgba(52,211,153,.9);
@@ -178,7 +178,7 @@ img{display:block;max-width:100%}
 .tc-msg{margin:9px 0 0;font-size:11.5px;line-height:1.45;color:var(--ink-2);
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tc-btns{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
-.tc-btn{height:32px;padding:0 13px;border-radius:999px;font-size:11.5px;font-weight:800;
+.tc-btn{height:40px;padding:0 14px;border-radius:999px;font-size:11.5px;font-weight:800;
   background:rgba(255,255,255,.07);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-soft)}
 .tc-btn.pri{background:linear-gradient(150deg,var(--gold-2),#d8ad55);color:#241a06}
 
@@ -197,12 +197,12 @@ img{display:block;max-width:100%}
 .dr-close{margin-left:auto;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center;color:var(--ink-2)}
 .dr-filters{display:flex;gap:5px;padding:0 14px 10px;overflow-x:auto;scrollbar-width:none}
 .dr-filters::-webkit-scrollbar{display:none}
-.fbtn{flex:0 0 auto;height:26px;padding:0 11px;border-radius:999px;font-size:10.5px;font-weight:800;
+.fbtn{flex:0 0 auto;height:36px;padding:0 12px;border-radius:999px;font-size:10.5px;font-weight:800;
   background:rgba(255,255,255,.05);color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-soft)}
 .fbtn.on{background:linear-gradient(150deg,var(--gold-2),var(--gold));color:#241a06}
 .dr-list{flex:1;overflow-y:auto;padding:0 10px 20px;display:flex;flex-direction:column;gap:6px}
-.dr-item{display:grid;grid-template-columns:34px minmax(0,1fr);gap:9px;align-items:center;
-  padding:8px;border-radius:14px;background:rgba(255,255,255,.035);
+.dr-item{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;
+  padding:9px;min-height:56px;border-radius:14px;background:rgba(255,255,255,.035);
   box-shadow:inset 0 0 0 1px var(--line-soft);text-align:left;width:100%}
 .dr-item:hover{background:rgba(255,255,255,.07)}
 .dr-item .ava{width:34px;height:34px;border-radius:50%;overflow:hidden;
@@ -242,8 +242,8 @@ img{display:block;max-width:100%}
   font-size:11.5px;font-weight:700;box-shadow:inset 0 0 0 1px var(--line-soft);
   display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .seg button.on{background:rgba(52,211,153,.15);color:#c8ffe9;box-shadow:inset 0 0 0 1.5px rgba(52,211,153,.5)}
-textarea{width:100%;min-height:78px;resize:vertical;padding:11px 12px;border-radius:14px;
-  border:1px solid rgba(255,255,255,.1);background:rgba(8,11,20,.85);font:inherit;font-size:13px;
+textarea{width:100%;min-height:84px;resize:vertical;padding:11px 12px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.1);background:rgba(8,11,20,.85);font:inherit;font-size:16px;
   line-height:1.5;color:var(--ink);outline:none}
 textarea:focus{border-color:rgba(226,190,108,.55);box-shadow:0 0 0 3px rgba(226,190,108,.13)}
 textarea::placeholder{color:#4f5770}
@@ -295,10 +295,10 @@ textarea::placeholder{color:#4f5770}
   .brand-txt p{display:none}
   .brand-txt h1{font-size:12.5px}
   .pill{height:21px;font-size:9.5px;padding:0 8px}
-  .hbtn{padding:0 9px;height:30px;font-size:10.5px;border-radius:10px}
-  .hbtn svg{width:12px;height:12px}
+  .hbtn{padding:0 10px;height:40px;font-size:11px;border-radius:12px}
+  .hbtn svg{width:17px;height:17px}
   #btnDrawer span, #btnConnect span{display:none}
-  #btnDrawer, #btnConnect{width:32px;padding:0;justify-content:center}
+  #btnDrawer, #btnConnect{width:44px;padding:0;justify-content:center}
   .hint-bar{display:none}
   .joy{display:block}
   .talkcard{bottom:170px;width:min(94vw,400px)}

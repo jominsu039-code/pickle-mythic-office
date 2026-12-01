@@ -8,6 +8,7 @@
    · 정직성    : 실제 DB 기록이 없는 구성원은 말을 지어내지 않고 산책만 합니다.
    ============================================================================ */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /* ─────────────────────────────────────────── 설정 */
 const CFG = {
@@ -317,7 +318,14 @@ const M = {
   stone: new THREE.MeshStandardMaterial({ color: 0x3a3f57, roughness: 0.9, metalness: 0.1 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fd7ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55, emissive: 0x2a5a7a, emissiveIntensity: 0.5 }),
 };
-const glow = (hex, i = 1.6, op = 1) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.4, metalness: 0.2, transparent: op < 1, opacity: op });
+const glowCache = new Map();
+const glow = (hex, i = 1.6, op = 1) => {
+  const k = `${hex}|${i}|${op}`;
+  if (!glowCache.has(k)) {
+    glowCache.set(k, new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.4, metalness: 0.2, transparent: op < 1, opacity: op }));
+  }
+  return glowCache.get(k);
+};
 
 /* ─────────────────────────────────────────── 행성 만들기 */
 const floaters = [];
@@ -365,6 +373,7 @@ function buildPlanet(key_, def) {
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), glow(def.color, 3.2));
     l.position.set(Math.cos(a) * rr, 4 + Math.random() * 5, Math.sin(a) * rr);
     l.userData.float = { base: l.position.y, ph: Math.random() * 6.28 };
+    l.userData.dynamic = true;
     floaters.push(l);
     g.add(l);
   }
@@ -394,9 +403,9 @@ for (const [k, d] of Object.entries(PLANETS)) buildPlanet(k, d);
 /* 행성 표면 위 장식 (나무·기둥·랜턴) */
 function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
   const tr = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.16 * s, 1.2 * s, 6), M.wood);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.16 * s, 1.2 * s, 5), M.wood);
   trunk.position.y = 0.6 * s; tr.add(trunk);
-  const leafMat = new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.45, emissive: new THREE.Color(tone).multiplyScalar(0.22), flatShading: true });
+  const leafMat = leafCache(tone);
   const l1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 * s, 0), leafMat);
   l1.position.y = 1.45 * s; tr.add(l1);
   const l2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34 * s, 0), leafMat);
@@ -405,6 +414,13 @@ function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
   l3.position.set(-0.3 * s, 1.78 * s, 0.16 * s); tr.add(l3);
   tr.position.set(x, 0, z);
   parent.add(tr);
+}
+const leafMats = new Map();
+function leafCache(tone) {
+  if (!leafMats.has(tone)) {
+    leafMats.set(tone, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.45, emissive: new THREE.Color(tone).multiplyScalar(0.22), flatShading: true }));
+  }
+  return leafMats.get(tone);
 }
 function addLamp(parent, x, z, hex = 0xffd28a) {
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.6, 6), M.goldDim);
@@ -574,9 +590,9 @@ function buildFacilities() {
           base.add(s);
         }
         const flame = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 8), glow(0xff8a3c, 2.8));
-        flame.position.y = 0.9; base.add(flame);
+        flame.position.y = 0.9; flame.userData.dynamic = true; base.add(flame);
         const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8), glow(0xffe08a, 3.2));
-        flame2.position.y = 1.02; base.add(flame2);
+        flame2.position.y = 1.02; flame2.userData.dynamic = true; base.add(flame2);
         base.userData.flame = flame; base.userData.flame2 = flame2;
         const l = new THREE.PointLight(0xff9152, 14, 18, 2); l.position.y = 1.6; base.add(l);
         base.userData.fireLight = l;
@@ -638,6 +654,40 @@ function decorate() {
   }
 }
 decorate();
+
+/* ─────────────────────────────────────────── 정적 지오메트리 병합 (draw call 절감) */
+function bakePlanets() {
+  for (const g of planetObjs.values()) {
+    g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+    const buckets = new Map();
+    const picked = [];
+    g.traverse((o) => {
+      if (!o.isMesh || o.userData.spin || o.userData.dynamic || o.userData.baked) return;
+      const geo = o.geometry.clone();
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      const ng = geo.index ? geo.toNonIndexed() : geo;
+      const key = o.material.uuid;
+      if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+      buckets.get(key).geos.push(ng);
+      picked.push(o);
+    });
+    let fail = false;
+    const made = [];
+    for (const { mat, geos } of buckets.values()) {
+      if (!geos.length) continue;
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) { fail = true; break; }
+      const m = new THREE.Mesh(merged, mat);
+      m.userData.baked = true;
+      made.push(m);
+    }
+    if (fail) continue;
+    for (const o of picked) o.parent && o.parent.remove(o);
+    for (const m of made) g.add(m);
+  }
+}
+bakePlanets();
 
 /* ─────────────────────────────────────────── 빛의 다리 */
 const bridges = [];
@@ -1059,12 +1109,22 @@ function pickAt(x, y) {
   __dbg.picks++;
   const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const sprites = [...chars.values()].filter((c) => !c.isPlayer).map((c) => c.sprite);
-  const hit = ray.intersectObjects(sprites, false)[0];
+  const list = [...chars.values()].filter((c) => !c.isPlayer);
+  const hit = ray.intersectObjects(list.map((c) => c.sprite), false)[0];
   if (hit) {
-    const rec = [...chars.values()].find((c) => c.sprite === hit.object);
+    const rec = list.find((c) => c.sprite === hit.object);
     if (rec) { __dbg.hits++; selectAgent(rec.def.id, true); return; }
   }
+  // 터치 편하도록 화면 좌표 기준 허용 범위(넉넉한 탭 판정)
+  let best = null;
+  for (const rec of list) {
+    const p = project(new THREE.Vector3(rec.pos.x, rec.sprite.position.y, rec.pos.z));
+    if (!p) continue;
+    const dx = p.x - x, dy = (p.y + rec.h * 38) - y;
+    const d = Math.hypot(dx, dy * 0.75);
+    if (!best || d < best.d) best = { id: rec.def.id, d };
+  }
+  if (best && best.d < 52) { __dbg.hits++; selectAgent(best.id, true); return; }
   closeTalkCard();
 }
 
@@ -1239,7 +1299,8 @@ $("#saveMsg").addEventListener("click", async () => {
 });
 
 /* ─────────────────────────────────────────── 루프 */
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
+timer.connect(document);
 function placeSprite(rec, t) {
   const bob = rec.moving ? Math.sin(t * 7 + rec.bobT) * 0.07 : Math.sin(t * 1.6 + rec.bobT) * 0.035;
   rec.sprite.position.set(rec.pos.x, rec.pos.y + rec.h / 2 + bob, rec.pos.z);
@@ -1247,13 +1308,13 @@ function placeSprite(rec, t) {
 }
 
 function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
-  const t = clock.elapsedTime;
+  timer.update();
+  const dt = Math.min(0.05, timer.getDelta());
+  const t = timer.getElapsed();
 
   updatePlayer(dt);
   const now = Date.now();
-  for (const rec of chars.values()) if (!rec.isPlayer) updateNPC(rec, dt, now);
+  if (!S.frozen) for (const rec of chars.values()) if (!rec.isPlayer) updateNPC(rec, dt, now);
 
   // 점프(둥실)
   const me = chars.get(ME.id);
@@ -1347,7 +1408,7 @@ $("#shText").addEventListener("input", (e) => { $("#shCount").textContent = `${e
 /* ─────────────────────────────────────────── 시작 */
 async function boot() {
   renderHUD();
-  animate();
+  renderer.setAnimationLoop(animate);
   setTimeout(() => $("#loading").classList.add("done"), 650);
   refresh().then(() => renderBubbleState()).catch(() => {});
   if (S.chatOn) { chatTimer = setInterval(startTalk, CFG.talkEveryMs); setTimeout(startTalk, 1600); }
@@ -1360,6 +1421,7 @@ boot();
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
   chars, S, camera, renderer, dbg: __dbg,
+  freeze: (v) => { S.frozen = !!v; },
   stats: () => ({
     chars: chars.size,
     planets: planetObjs.size,
@@ -1369,6 +1431,9 @@ window.__sanctum = {
     talking: S.talk ? S.talk.a : null,
     bubbles: [...bubEls.values()].filter((e) => e.classList.contains("on")).length,
     drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    textures: renderer.info.memory.textures,
+    geometries: renderer.info.memory.geometries,
   }),
   move: (x, z) => { const c = chars.get(ME.id); const g = groundAt(x, z); if (g) c.pos.set(x, g.y, z); return !!g; },
   screenOf: (id) => {
