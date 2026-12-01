@@ -1454,15 +1454,14 @@ function buildStandee(def, h) {
     parts.badge = badge;
   }
 
-  /* ── 회장(플레이어)만: 머리 위 금빛 왕관 고리 ── */
+  /* ── 회장(플레이어)만: 머리 뒤의 금빛 후광 ── */
   if (isMe) {
     const crown = new THREE.Mesh(
-      new THREE.TorusGeometry(h * 0.12, h * 0.008, 6, 36),
-      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.RingGeometry(h * 0.115, h * 0.145, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    crown.rotation.x = Math.PI / 2;
-    crown.position.y = pedH + bodyH * 1.0 + h * 0.03;
-    root.add(crown);
+    crown.position.set(0, bodyH * 0.895, -0.04);
+    bill.add(crown);
     parts.crown = crown;
   }
 
@@ -2081,7 +2080,7 @@ function placeSprite(rec, t) {
   if (P.dot) P.dot.position.y = (P.dot.userData.baseY ?? P.dot.position.y) + Math.sin(t * 2.4 + rec.bobT) * 0.012;
   if (P.orbit) P.orbit.material.opacity = 0.22 + Math.sin(t * 1.7 + rec.bobT) * 0.10;
   if (P.rim) P.rim.material.opacity = 0.6 + Math.sin(t * 2 + rec.bobT) * 0.14;
-  if (P.crown) P.crown.rotation.z += 0.01;
+  if (P.crown) P.crown.material.opacity = 0.38 + Math.sin(t * 1.4) * 0.14;
 }
 
 function animate() {
