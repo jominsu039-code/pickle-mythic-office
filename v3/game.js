@@ -767,13 +767,13 @@ for (const [k, d] of Object.entries(PLANETS)) buildPlanet(k, d);
 /* ─────────────────────────────────────────── 소품 (나무·바위·풀) */
 function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
   const tr = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.17 * s, 1.5 * s, 6), M.wood);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.075 * s, 0.14 * s, 1.3 * s, 6), M.wood);
   trunk.position.y = 0.75 * s;
   trunk.castShadow = true;
   tr.add(trunk);
   const leafMat = leafCache(tone);
   const tiers = [
-    [0.62, 1.5, 1.75], [0.5, 1.25, 2.35], [0.34, 0.95, 2.85],
+    [0.5, 1.05, 1.45], [0.42, 0.95, 1.95], [0.33, 0.85, 2.4], [0.22, 0.7, 2.8],
   ];
   for (const [rad, hgt, yy] of tiers) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(rad * s, hgt * s, 7), leafMat);
@@ -862,7 +862,7 @@ function buildFacilities() {
       if (f.kind === "altar") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 0.55, 64), M.stone)).position.y = 0.28;
         add(new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.32, 64), M.gold)).position.y = 0.7;
-        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.72, 32, 24), glow(0xffe6a8, 1.15)), false);
+        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 24), glow(0xffe6a8, 0.75)), false);
         orb.position.y = 3.3;
         for (let i = 0; i < 3; i++) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55 + i * 0.46, 0.06, 8, 72), M.gold);
@@ -1247,16 +1247,16 @@ const GOLD_MAT = FMAT(0xe6c079, { rough: 0.24, metal: 1, env: 1.4, emissive: 0x6
 
 /* 등급별 · 인물별 아트 설정 */
 const FIG_ART = {
-  chairman: { robe: 0x1b1a24, trim: 0xe6c079, cloak: 0x14131c, skin: 0xf0cfae, hair: 0x211d28, crown: "sun", cape: true, glow: 0xf6e0ab, accent: 0xffd27a },
-  raphael: { robe: 0x1f5c44, trim: 0xe6c079, cloak: 0x14402f, skin: 0xf0cfae, hair: 0x2b2a33, glasses: true, staff: "quill", accent: 0x34d399 },
-  sudaeng: { robe: 0x22406e, trim: 0xd9c37a, cloak: 0x1b2f55, skin: 0xf2d3b4, hair: 0x3a3550, knight: true, crest: 0x9fd7ff, accent: 0x8fb8e8 },
+  chairman: { robe: 0x332f45, trim: 0xe6c079, cloak: 0x2a2740, skin: 0xf0cfae, hair: 0x211d28, crown: "sun", cape: true, glow: 0xf6e0ab, accent: 0xffd27a },
+  raphael: { robe: 0x2c7a5c, trim: 0xe6c079, cloak: 0x1e5943, skin: 0xf0cfae, hair: 0x2b2a33, glasses: true, staff: "quill", accent: 0x34d399 },
+  sudaeng: { robe: 0x2f558c, trim: 0xd9c37a, cloak: 0x274070, skin: 0xf2d3b4, hair: 0x3a3550, knight: true, crest: 0x9fd7ff, accent: 0x8fb8e8 },
   mother: { robe: 0xe6e1d3, trim: 0xc8a85c, cloak: 0xd8d2c2, skin: 0xefd0b0, hair: 0xcfc6bb, knight: true, crest: 0xfff1c9, accent: 0xf0e2b8 },
-  brother: { robe: 0x1c4b47, trim: 0xb98a4e, cloak: 0x143c39, skin: 0xe8c49e, hair: 0x2c2a26, knight: true, crest: 0x7fe3d6, accent: 0x4e9b94 },
-  pally: { robe: 0x3c6d54, trim: 0xe6c079, cloak: 0x2a5140, skin: 0xf0cfae, hair: 0x332c3a, apron: true, brush: true, accent: 0xf0a3c0 },
-  haq: { robe: 0x42306b, trim: 0xc9a6ff, cloak: 0x33244f, skin: 0xeccbae, hair: 0x2a2440, headset: true, accent: 0xa78bfa },
-  cue: { robe: 0x232a52, trim: 0x9fb0ff, cloak: 0x1b2140, skin: 0xefd0b0, hair: 0x241f33, staff: "cursor", accent: 0x8e97d8 },
-  buoy: { robe: 0x2e5f7d, trim: 0xbfe8ff, cloak: 0x244c66, skin: 0xf0d3b6, hair: 0x4a6f88, ring: true, accent: 0x6fb4d8 },
-  keyring: { robe: 0x6b5326, trim: 0xe6c079, cloak: 0x53401c, skin: 0xf0cfae, hair: 0x3a2e14, hood: true, key: true, accent: 0xdfbe58 },
+  brother: { robe: 0x2a6660, trim: 0xb98a4e, cloak: 0x1f5350, skin: 0xe8c49e, hair: 0x2c2a26, knight: true, crest: 0x7fe3d6, accent: 0x4e9b94 },
+  pally: { robe: 0x4d8168, trim: 0xe6c079, cloak: 0x376a54, skin: 0xf0cfae, hair: 0x332c3a, apron: true, brush: true, accent: 0xf0a3c0 },
+  haq: { robe: 0x573f88, trim: 0xc9a6ff, cloak: 0x46326b, skin: 0xeccbae, hair: 0x2a2440, headset: true, accent: 0xa78bfa },
+  cue: { robe: 0x333c6e, trim: 0x9fb0ff, cloak: 0x2b3460, skin: 0xefd0b0, hair: 0x241f33, staff: "cursor", accent: 0x8e97d8 },
+  buoy: { robe: 0x3d7a9c, trim: 0xbfe8ff, cloak: 0x326483, skin: 0xf0d3b6, hair: 0x4a6f88, ring: true, accent: 0x6fb4d8 },
+  keyring: { robe: 0x8a6b34, trim: 0xe6c079, cloak: 0x6e5626, skin: 0xf0cfae, hair: 0x3a2e14, hood: true, key: true, accent: 0xdfbe58 },
 };
 
 function buildFigure(art, id) {
@@ -1299,6 +1299,14 @@ function buildFigure(art, id) {
   const skirt = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), matRobe);
   skirt.castShadow = true; skirt.receiveShadow = true;
   root.add(skirt);
+
+  /* 로브 밑단 금장 */
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.022, 6, 28), matTrim);
+  hem.rotation.x = Math.PI / 2; hem.position.y = 0.06;
+  root.add(hem);
+  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.62, 0.02), matTrim);
+  placket.position.set(0, 0.42, 0.2);
+  root.add(placket);
 
   /* 허리 띠 */
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.032, 8, 20), matTrim);
@@ -1359,10 +1367,14 @@ function buildFigure(art, id) {
   parts.head = head;
 
   /* 머리카락 */
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.181, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), matHair);
-  hair.position.y = 1.46;
-  hair.scale.set(0.98, 1.02, 1);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.178, 20, 16, Math.PI * 0.15, Math.PI * 1.7, 0, Math.PI * 0.55), matHair);
+  hair.position.set(0, 1.47, -0.012);
+  hair.scale.set(1.0, 1.02, 1.02);
   root.add(hair);
+  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.34), matHair);
+  fringe.position.set(0, 1.55, -0.02);
+  fringe.rotation.x = -0.28;
+  root.add(fringe);
 
   /* 눈 (작은 구) */
   for (const side of [-1, 1]) {
@@ -1391,7 +1403,7 @@ function buildFigure(art, id) {
     crown.add(jewel);
     root.add(crown);
     // 후광
-    const halo = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.34, 40), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.31, 48), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.32, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     halo.position.set(0, 1.62, -0.22);
     root.add(halo);
     parts.halo = halo;
