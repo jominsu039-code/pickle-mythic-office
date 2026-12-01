@@ -124,11 +124,17 @@ function toast(msg, isErr = false) {
 /* ─────────────────────────────────────────── Supabase */
 async function sb(path, { method = "GET", body, prefer = "return=representation" } = {}) {
   const { url, key } = CFG.supabase;
-  const res = await fetch(`${url}/rest/v1/${path}`, {
-    method,
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const ac = new AbortController();
+  const to = setTimeout(() => ac.abort(), 8000);
+  let res;
+  try {
+    res = await fetch(`${url}/rest/v1/${path}`, {
+      method,
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ac.signal,
+    });
+  } finally { clearTimeout(to); }
   if (!res.ok) {
     let m = `HTTP ${res.status}`;
     try { const j = await res.json(); m = j.message || j.hint || m; } catch { /* keep */ }
@@ -1210,12 +1216,12 @@ $("#shText").addEventListener("input", (e) => { $("#shCount").textContent = `${e
 /* ─────────────────────────────────────────── 시작 */
 async function boot() {
   renderHUD();
-  await refresh();
   animate();
-  $("#loading").classList.add("done");
+  setTimeout(() => $("#loading").classList.add("done"), 650);
+  refresh().then(() => renderBubbleState()).catch(() => {});
   if (S.chatOn) { chatTimer = setInterval(startTalk, CFG.talkEveryMs); setTimeout(startTalk, 1600); }
   setInterval(() => { if (!document.hidden) refresh(); }, CFG.pollMs);
-  // 화면 밖 클릭 시 카드 닫기
+  // Escape 로 모든 패널 닫기
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSheet(); closeTalkCard(); closeDrawer(); } });
 }
 boot();
