@@ -329,7 +329,7 @@ const GROUND_TEX = groundTexture();
 
 const M = {
   rock: new THREE.MeshStandardMaterial({ color: 0x2b2f45, roughness: 0.95, metalness: 0.05 }),
-  under: new THREE.MeshStandardMaterial({ color: 0x3b3660, roughness: 0.95, metalness: 0.14, flatShading: true, emissive: 0x120f24, emissiveIntensity: 0.8 }),
+  under: new THREE.MeshStandardMaterial({ color: 0x4a4276, roughness: 0.95, metalness: 0.18, flatShading: true, emissive: 0x241c46, emissiveIntensity: 1.4 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xd9ae5f, roughness: 0.28, metalness: 0.95, emissive: 0x4a3208, emissiveIntensity: 0.6 }),
   goldDim: new THREE.MeshStandardMaterial({ color: 0x9a7838, roughness: 0.5, metalness: 0.8, emissive: 0x2a1d05, emissiveIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0.1 }),
@@ -436,7 +436,7 @@ function addTree(parent, x, z, s = 1, tone = 0xe2be6c) {
 const leafMats = new Map();
 function leafCache(tone) {
   if (!leafMats.has(tone)) {
-    leafMats.set(tone, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.45, emissive: new THREE.Color(tone).multiplyScalar(0.22), flatShading: true }));
+    leafMats.set(tone, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.5, metalness: 0.5, emissive: new THREE.Color(tone).multiplyScalar(0.55), flatShading: true }));
   }
   return leafMats.get(tone);
 }
@@ -822,7 +822,7 @@ const SHADOW_TEX = shadowTexture();
 const chars = new Map();   // id → {def, sprite, shadow, pos, target, path, wait, bob, dir}
 
 function spawnChar(def, isPlayer = false) {
-  const h = isPlayer ? 3.1 : 2.5;
+  const h = isPlayer ? 3.4 : 3.0;
   const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.25, depthWrite: true });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(h * 0.48, h, 1);
