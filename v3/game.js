@@ -221,7 +221,7 @@ scene.fog = new THREE.FogExp2(0x05070d, 0.0032);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false }));
   scene.add(dome);
 })();
 
@@ -260,7 +260,7 @@ scene.add(rim);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const m = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   scene.add(new THREE.Points(g, m));
 
   // 부드러운 성운 스프라이트
@@ -275,7 +275,7 @@ scene.add(rim);
     [0, 140, -420, 520, 0x8a5bd0, 0.2], [-120, -40, -220, 300, 0x2a7f8f, 0.16],
   ];
   for (const [x, y, z, s, hex, op] of clouds) {
-    const mat = new THREE.SpriteMaterial({ map: tex, color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: tex, color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const sp = new THREE.Sprite(mat);
     sp.position.set(x, y, z); sp.scale.set(s, s, 1);
     scene.add(sp);
@@ -352,7 +352,7 @@ function buildPlanet(key_, def) {
   const g = new THREE.Group();
   g.position.copy(def.pos);
 
-  const topMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX, color: def.ground, roughness: 0.9, metalness: 0.22, emissive: new THREE.Color(def.color).multiplyScalar(0.06) });
+  const topMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX, color: def.ground, roughness: 0.88, metalness: 0.24, emissive: new THREE.Color(def.color).multiplyScalar(0.16), emissiveIntensity: 1 });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.94, 2.2, 72, 1), topMat);
   top.position.y = -1.1;
   g.add(top);
@@ -484,6 +484,13 @@ function buildFacilities() {
           base.add(ring);
         }
         const l = new THREE.PointLight(0xffd27a, 18, 26, 2); l.position.y = 3.4; base.add(l);
+        for (let i = 0; i < 2; i++) {
+          const rune = new THREE.Mesh(new THREE.RingGeometry(6.2 + i * 1.6, 6.45 + i * 1.6, 72),
+            new THREE.MeshBasicMaterial({ color: i ? 0x8fe8c0 : 0xffe0a0, transparent: true, opacity: 0.5 - i * 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+          rune.rotation.x = -Math.PI / 2; rune.position.y = 0.05;
+          rune.userData.spin = i ? -0.06 : 0.09;
+          base.add(rune);
+        }
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 8), M.goldDim);
@@ -853,9 +860,9 @@ function spawnChar(def, isPlayer = false) {
 (function moons() {
   const conf = [[-180, 90, -260, 9, 0x8fb8e8], [210, 130, -300, 12, 0xf0a3c0], [60, -40, -220, 6, 0xe2be6c]];
   for (const [x, y, z, r, hex] of conf) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, metalness: 0.1, emissive: new THREE.Color(hex).multiplyScalar(0.14) }));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, metalness: 0.1, emissive: new THREE.Color(hex).multiplyScalar(0.5), fog: false }));
     m.position.set(x, y, z); scene.add(m);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.7, 0.12, 6, 64), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.25 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.7, 0.12, 6, 64), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.3, fog: false }));
     ring.position.copy(m.position); ring.rotation.x = Math.PI / 2 - 0.3; scene.add(ring);
   }
 })();
