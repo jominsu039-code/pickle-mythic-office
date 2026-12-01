@@ -236,7 +236,7 @@ fitFov();
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.34 : 0.46, 0.7, 0.82);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.28 : 0.34, 0.55, 0.9);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
@@ -296,8 +296,8 @@ const streakList = [];
       float h = d.y;
 
       /* 기본 수직 그라디언트 (남색 → 보라 → 아래는 어둡게) */
-      vec3 col = mix(vec3(0.015, 0.02, 0.055), vec3(0.075, 0.055, 0.16), smoothstep(-0.55, 0.85, h));
-      col += vec3(0.06, 0.02, 0.10) * smoothstep(0.2, -0.4, h);
+      vec3 col = mix(vec3(0.006, 0.008, 0.022), vec3(0.020, 0.017, 0.050), smoothstep(-0.55, 0.85, h));
+      col += vec3(0.020, 0.008, 0.038) * smoothstep(0.2, -0.4, h);
 
       /* 은하수 띠 — 기울어진 대원 */
       vec3 bandAxis = normalize(vec3(0.38, 0.62, -0.68));
@@ -312,17 +312,17 @@ const streakList = [];
       vec3 teal   = vec3(0.10, 0.52, 0.62);
       vec3 gold   = vec3(0.72, 0.52, 0.20);
 
-      col += violet * band * (0.45 + 0.55 * cloud) * 1.15;
-      col += teal   * pow(cloud, 1.8) * (0.35 + 0.4 * band) * 0.9;
-      col += gold   * band * smoothstep(0.42, 0.95, n2) * 0.55;
-      col += vec3(0.05, 0.06, 0.14) * cloud * 0.6;
+      col += violet * band * (0.30 + 0.7 * cloud) * 0.16;
+      col += teal   * pow(cloud, 2.2) * (0.3 + 0.5 * band) * 0.10;
+      col += gold   * band * smoothstep(0.5, 0.98, n2) * 0.09;
+      col += vec3(0.02, 0.02, 0.06) * cloud * 0.35;
 
       /* 먼지 별가루 */
-      float star = pow(vnoise(d * 420.0), 18.0);
-      col += vec3(0.85, 0.88, 1.0) * star * 0.9;
+      float star = pow(vnoise(d * 420.0), 22.0);
+      col += vec3(0.85, 0.88, 1.0) * star * 0.55;
 
       /* 지평선 근처 따뜻한 빛 */
-      col += vec3(0.16, 0.10, 0.045) * smoothstep(0.05, -0.65, h);
+      col += vec3(0.06, 0.038, 0.016) * smoothstep(0.05, -0.65, h);
 
       gl_FragColor = vec4(col, 1.0);
     }`;
@@ -2164,7 +2164,7 @@ boot();
 
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
-  chars, S, camera, renderer, dbg: __dbg,
+  chars, S, camera, renderer, scene, THREE, dbg: __dbg,
   freeze: (v) => { S.frozen = !!v; },
   stats: () => ({
     chars: chars.size,
