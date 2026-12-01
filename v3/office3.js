@@ -47,10 +47,10 @@ const PLANETS = {
 
 /* 성좌의 빛다리 — 행성을 잇는 실제 무대 위 경로 (월드 좌표) */
 const BRIDGES = {
-  "knights|sun": [[295, 322], [300, 352], [312, 392], [330, 430]],
-  "sun|art": [[650, 455], [700, 447], [745, 433], [782, 412]],
-  "knights|spirit": [[300, 300], [340, 250], [400, 200], [455, 160], [492, 140]],
-  "spirit|art": [[728, 152], [762, 182], [788, 222], [806, 258]],
+  "knights|sun": [[305, 320], [315, 356], [326, 396], [345, 430]],
+  "sun|art": [[655, 470], [700, 472], [745, 458], [788, 442]],
+  "knights|spirit": [[300, 305], [345, 262], [400, 220], [450, 185], [485, 158]],
+  "spirit|art": [[735, 162], [770, 195], [795, 228], [812, 258]],
 };
 const LINK = {
   sun: ["knights", "art"],
@@ -388,6 +388,8 @@ function place(rt) {
   rt.el.style.left = (rt.x / 10).toFixed(2) + "%";
   rt.el.style.top = (rt.y / 6.67).toFixed(2) + "%";
   rt.el.dataset.dir = rt.dir < 0 ? "l" : "r";
+  rt.el.classList.toggle("bub-l", rt.x < 150);
+  rt.el.classList.toggle("bub-r", rt.x > 850);
 }
 function setMoving(rt, on) {
   if (rt.moving === on) return;
