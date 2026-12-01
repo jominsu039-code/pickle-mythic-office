@@ -205,7 +205,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -236,12 +236,12 @@ fitFov();
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.28 : 0.34, 0.55, 0.9);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.2 : 0.24, 0.5, 0.92);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-scene.add(new THREE.HemisphereLight(0xa9c0ff, 0x2a1f44, 1.0));
-const key = new THREE.DirectionalLight(0xffe0b0, 3.0);
+scene.add(new THREE.HemisphereLight(0x9db4e8, 0x2a1f44, 0.55));
+const key = new THREE.DirectionalLight(0xffe0b0, 3.6);
 key.position.set(34, 58, 30);
 key.castShadow = true;
 key.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
@@ -253,12 +253,14 @@ key.shadow.bias = -0.0009;
 key.shadow.normalBias = 0.55;
 scene.add(key);
 scene.add(key.target);
-const rim = new THREE.DirectionalLight(0x9fb4ff, 1.2);
+const rim = new THREE.DirectionalLight(0x9fb4ff, 0.85);
 rim.position.set(-46, 30, -54);
 scene.add(rim);
-const warmFill = new THREE.PointLight(0xffb066, 26, 90, 2);
+const warmFill = new THREE.PointLight(0xffb066, 26, 60, 2);
 warmFill.position.set(0, 26, 0);
 scene.add(warmFill);
+const camLight = new THREE.PointLight(0xffe6c8, 42, 34, 2);
+scene.add(camLight);
 
 /* ═══════════════════════════════════════════ 우주 (셰이더 성운 + 천체 + 별 + 유성) ═══════════════════════ */
 const spaceUniforms = { uTime: { value: 0 } };
@@ -550,7 +552,7 @@ function makeEnvironment() {
 }
 const ENV = makeEnvironment();
 scene.environment = ENV;
-if ("environmentIntensity" in scene) scene.environmentIntensity = 0.7;
+if ("environmentIntensity" in scene) scene.environmentIntensity = 0.45;
 
 function groundTexture() {
   const S = 1024;
@@ -643,7 +645,7 @@ function buildPlanet(key_, def) {
   /* 지면 */
   const topMat = new THREE.MeshStandardMaterial({
     map: GROUND_TEX, color: def.ground, roughness: 0.86, metalness: 0.18,
-    emissive: new THREE.Color(def.color).multiplyScalar(0.13), envMapIntensity: 0.55,
+    emissive: new THREE.Color(def.color).multiplyScalar(0.07), envMapIntensity: 0.5,
   });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.985, 3.4, 96, 1), topMat);
   top.position.y = -1.7;
@@ -791,7 +793,7 @@ function addLamp(parent, x, z, hex = 0xffd28a) {
   p.position.set(x, 0.85, z); p.castShadow = true; parent.add(p);
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.14, 8), M.gold);
   cage.position.set(x, 1.72, z); parent.add(cage);
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), glow(hex, 1.8));
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), glow(hex, 1.0));
   b.position.set(x, 1.9, z); parent.add(b);
 }
 
@@ -836,7 +838,7 @@ function scatterProps(key_, def, g) {
 /* ─────────────────────────────────────────── 시설 */
 const facilityWorld = new Map();
 const PLANET_COLORS = { sun: 0xe2be6c, knights: 0x8fb8e8, art: 0xf0a3c0, spirit: 0xa78bfa };
-const FOLIAGE = { sun: 0x8a7a34, knights: 0x3f6b8a, art: 0x8a5a78, spirit: 0x574a8a };
+const FOLIAGE = { sun: 0x66702f, knights: 0x35627f, art: 0x7d5170, spirit: 0x4f4382 };
 
 
 function spotsAround(cx, cz, radius, n = 4, jitter = 0.7) {
@@ -862,7 +864,7 @@ function buildFacilities() {
       if (f.kind === "altar") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 0.55, 64), M.stone)).position.y = 0.28;
         add(new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.32, 64), M.gold)).position.y = 0.7;
-        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 24), glow(0xffe6a8, 0.75)), false);
+        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 24), glow(0xffd98a, 0.32)), false);
         orb.position.y = 3.3;
         for (let i = 0; i < 3; i++) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55 + i * 0.46, 0.06, 8, 72), M.gold);
@@ -895,10 +897,10 @@ function buildFacilities() {
       if (f.kind === "fountain") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 48, 1, true), M.gold)).position.y = 0.4;
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.1, 48), M.stone)).position.y = 0.12;
-        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2aa87c, 0.5, 0.85));
+        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2aa87c, 0.32, 0.9));
         water.rotation.x = -Math.PI / 2; water.position.y = 0.62; base.add(water);
         add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.4, 12), M.gold)).position.y = 1.3;
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), glow(0x9ff5cf, 1.3));
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), glow(0x9ff5cf, 0.8));
         star.position.y = 2.5; base.add(star);
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
@@ -1055,7 +1057,7 @@ function buildFacilities() {
       /* 시설 앞 광장 */
       const plazaR = spotRadius + 0.9;
       const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 40), new THREE.MeshStandardMaterial({
-        color: 0x574f60, roughness: 0.9, metalness: 0.12, envMapIntensity: 0.45,
+        color: 0x6b6350, roughness: 0.9, metalness: 0.12, envMapIntensity: 0.45,
       }));
       plaza.rotation.x = -Math.PI / 2;
       plaza.position.y = 0.035;
@@ -2200,6 +2202,8 @@ function animate() {
 
   updateNear();
   updateOverlays();
+
+  camLight.position.set(camera.position.x, camera.position.y, camera.position.z);
 
   // 그림자 카메라가 플레이어를 따라갑니다 (좁은 범위 → 선명한 그림자)
   key.position.set(meRec.pos.x + 34, meRec.pos.y + 58, meRec.pos.z + 30);
