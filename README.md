@@ -131,5 +131,8 @@ GitHub Pages CDN이 에셋을 캐시하므로 CSS/JS를 고칠 때마다 `index.
 
 - `python3 qa/say_check.py` — dry 모드 6종 + 연동 탭 복사까지 **전부 통과 · 콘솔 오류 0**
   (수동 폼 18명 / 자동 입장 성공 표시 / 잘못된 id 거부 / 새로고침 중복 방지 / 프롬프트·클립보드)
-- `python3 qa/say_check.py --real` — 실제 DB 1회 기록(라파엘 · 사실 문구)
+- `python3 qa/live_say.py` — 라이브 Pages HTTP 200 · dry 화면 확인 (`qa/say_check.py --real` 은 같은 검사를 로컬에서 실제 기록까지)
+- 라이브 실기록: `say.html?id=raphael&tx=…` 를 실제 브라우저로 열어 **DB 행 1건**(`44725701-741a-45af-b4c6-dff45b53cbc2`, 2026-12-01 23:50 KST) 확인.
+  가짜 입장 기록은 남기지 않았고, 테스트는 `dry=1`(DB 미기록)로 돌렸습니다.
+- 화면: `downloads/office_say_page.png`(라이브 자동 입장 성공), `downloads/office_connect_prompt_live.png`(라이브 연동 탭 프롬프트)
 - `python3 qa/audit3d.py . --runtime qa/runtime.json` — **47/47 (100점)** 유지
