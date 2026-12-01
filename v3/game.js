@@ -356,22 +356,105 @@ async function putState(id, status) {
   S.states[id] = { status, rowId: row.id, at: Date.parse(row.created_at) };
 }
 
-/* ═══════════════════════════════════════════ 3D 무대 */
+/* ═══════════════════════════════════════════ 3D 무대 — GPU 진단 · 자동 복구
+   ----------------------------------------------------------------------------
+   안드로이드 WebView 는 GPU 메모리가 부족하거나 드라이버가 리셋되면
+   WebGL 컨텍스트를 조용히 잃는다 → 3D 만 새까맣고 HUD 는 멀쩡한 '검은 화면'.
+   그래서 이 화면은
+     · 컨텍스트를 잃으면 스스로 재연결을 요청하고,
+     · 실제로 그려졌는지 캔버스 픽셀을 읽어 확인하고(검으면 화질을 낮춰 재시도),
+     · 끝까지 안 되면 화면 아래 배너에 '이유'를 적어 보여 준다.
+   조용한 검은 화면은 이제 없다. */
 const canvas = $("#scene");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const APP_UA = /CreatorSanctumApp/.test(navigator.userAgent);
+const QS = new URLSearchParams(location.search);
+const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const NO_ADAPT = QS.has("noadapt");   // QA 캡처용: 자동 화질 조정 끔
+
+const STAGES = ["최고 화질", "표준(블룸 끔)", "가벼움(직접 렌더)", "안전 모드"];
+const diag = {
+  stage: QS.get("lite") === "1" ? 2 : 0,   // 0 최고 · 1 블룸 끔 · 2 직접 렌더 · 3 안전
+  reasons: [], lost: 0, restored: 0, drawn: 0,
+  blackProbes: 0, okDraw: false, fps: 0, gpu: "",
+};
+window.__sanctumDiag = diag;
+
+function msgOf(e) {
+  if (!e) return "알 수 없음";
+  return String(e.message || e).slice(0, 180);
+}
+/* 네이티브(logcat)로도 남겨 사용자가 로그를 보내면 원인을 바로 안다 */
+function reportNative(msg) {
+  try {
+    if (window.SanctumDiag && window.SanctumDiag.log) window.SanctumDiag.log(String(msg).slice(0, 400));
+  } catch { /* 브리지 없음(웹) */ }
+}
+
+/* 화면 아래 진단 배너 — 검은 화면 대신 '왜' 를 보여 준다 */
+function showDiag(msg, kind = "warn", sticky = false) {
+  reportNative(msg);
+  const el = $("#diag");
+  if (!el) return;
+  const m = el.querySelector(".dmsg");
+  if (m) m.textContent = msg;
+  el.dataset.kind = kind;
+  el.hidden = false;
+  clearTimeout(showDiag._t);
+  if (!sticky) showDiag._t = setTimeout(() => { el.hidden = true; }, kind === "ok" ? 4200 : 7000);
+  el.dataset.sticky = sticky ? "1" : "0";
+}
+$("#diagClose")?.addEventListener("click", () => { const d = $("#diag"); if (d) d.hidden = true; });
+
+/* WebGLRenderer 생성 — 안드로이드 WebView 에서 검은 화면을 막는 설정으로 단계적 재시도 */
+function createRenderer() {
+  const base = {
+    canvas,
+    antialias: diag.stage === 0,
+    powerPreference: diag.stage === 0 ? "high-performance" : "default",
+    // WebView 는 프레임버퍼를 합성하는 순간 검게 나오는 사례가 있어 앱에서는 보존 버퍼를 쓴다.
+    preserveDrawingBuffer: APP_UA,
+    failIfMajorPerformanceCaveat: false,
+    alpha: false,
+    stencil: false,
+  };
+  const tries = [
+    base,
+    { ...base, antialias: false, powerPreference: "default" },
+    { ...base, antialias: false, powerPreference: "default", preserveDrawingBuffer: true },
+  ];
+  let last = null;
+  for (const opt of tries) {
+    try { return new THREE.WebGLRenderer(opt); } catch (e) { last = e; }
+  }
+  throw last || new Error("WebGLRenderer 생성 실패");
+}
+
+let renderer;
+try {
+  renderer = createRenderer();
+} catch (e) {
+  showDiag("이 폰의 WebView 에서 3D(WebGL)를 열 수 없습니다 — " + msgOf(e)
+    + " · Play 스토어에서 Android System WebView·Chrome 업데이트 후 다시 열어 주세요.", "err", true);
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, APP_UA ? 1.75 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = diag.stage < 2;
 renderer.info.autoReset = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+try {
+  const gl = renderer.getContext();
+  const dbg = gl && gl.getExtension("WEBGL_debug_renderer_info");
+  diag.gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)).slice(0, 90) : "";
+  diag.webgl = gl ? gl.getParameter(gl.VERSION) : "";
+} catch { /* 진단 전용 정보 */ }
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x0a0a1e, 0.00105);
 
-/* 카메라 · 후처리 · 조명 */
+/* 카메라 · 조명 */
 function camDefaults() {
   const a = innerWidth / innerHeight;
   const portrait = a < 0.9;
@@ -398,14 +481,8 @@ function fitFov() {
 let camBaseFov = 48;
 fitFov();
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.5 : 0.52, 0.45, 0.86);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
-
 scene.add(new THREE.HemisphereLight(0xb0a6d8, 0x2a1a0e, 0.30));
-const key = new THREE.DirectionalLight(0xffd9a0, 7.4);
+let key = new THREE.DirectionalLight(0xffd9a0, 7.4);
 key.position.set(34, 58, 30);
 key.castShadow = true;
 key.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
@@ -429,6 +506,215 @@ scene.add(camLight);
 const islandGlow = new THREE.PointLight(0xffb877, 260, 46, 2);
 islandGlow.position.set(0, 13, 2);
 scene.add(islandGlow);
+
+/* ─────────────────────────────────────────── 후처리 · 화질 단계
+   EffectComposer 는 기본으로 HalfFloat 렌더타깃을 쓴다. 그 확장이 없는 GPU 에서는
+   프레임버퍼가 incomplete 가 되어 화면이 통째로 검게 나온다 → 지원 여부를 보고 타입을 고른다. */
+let composer = null;
+let bloomPass = null;
+
+function halfFloatOK() {
+  try {
+    const gl = renderer.getContext();
+    if (!gl) return false;
+    return !!(gl.getExtension("EXT_color_buffer_half_float") || gl.getExtension("EXT_color_buffer_float"));
+  } catch { return false; }
+}
+
+function buildComposer() {
+  if (composer) { try { composer.dispose(); } catch { /* 이미 정리됨 */ } }
+  composer = null; bloomPass = null;
+  if (diag.stage >= 2) return null;
+  try {
+    const pr = renderer.getPixelRatio() || 1;
+    const rt = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(innerWidth * pr)), Math.max(1, Math.floor(innerHeight * pr)),
+      { type: halfFloatOK() ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false }
+    );
+    const c = new EffectComposer(renderer, rt);
+    c.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), MOBILE ? 0.5 : 0.52, 0.45, 0.86);
+    bloomPass.enabled = diag.stage === 0;
+    c.addPass(bloomPass);
+    c.addPass(new OutputPass());
+    c.setSize(innerWidth, innerHeight);
+    composer = c;
+    return c;
+  } catch (e) {
+    diag.reasons.push("후처리 준비 실패: " + msgOf(e));
+    reportNative("composer build failed: " + msgOf(e));
+    composer = null;
+    return null;
+  }
+}
+
+/* 그림자·포그 설정이 바뀌면 재질을 다시 컴파일해야 반영된다 */
+function refreshMaterials() {
+  try {
+    scene.traverse((o) => {
+      const m = o.material;
+      if (!m) return;
+      for (const mat of (Array.isArray(m) ? m : [m])) if (mat) mat.needsUpdate = true;
+    });
+  } catch { /* 아직 비어 있는 무대 */ }
+}
+
+let __stageInit = false;
+/* 화질 단계 — 0 최고 / 1 블룸 끔 / 2 직접 렌더 / 3 안전 */
+function applyStage(n, why) {
+  const next = Math.max(0, Math.min(3, n));
+  const changed = !__stageInit || next !== diag.stage;
+  __stageInit = true;
+  diag.stage = next;
+  if (why && changed) {
+    diag.reasons.push(why);
+    reportNative("화질 " + next + "(" + STAGES[next] + ")로 전환: " + why);
+  }
+  const cap = next === 0 ? (APP_UA ? 1.75 : 2) : 1;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = next < 2;
+  if (key) {
+    const s = next < 2 ? (MOBILE ? 1024 : 2048) : 512;
+    if (key.shadow.mapSize.x !== s) {
+      key.shadow.mapSize.set(s, s);
+      try { if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } } catch { /* */ }
+    }
+  }
+  if (next >= 2) { if (composer) buildComposer(); }        // buildComposer 가 정리하고 null 을 돌려준다
+  else {
+    if (!composer) buildComposer();
+    if (bloomPass) bloomPass.enabled = next === 0;
+    if (composer) composer.setSize(innerWidth, innerHeight);
+  }
+  refreshMaterials();
+  if (changed && next > 0) {
+    showDiag(`3D 화면을 그리지 못해 ${STAGES[next]} 모드로 자동 전환했습니다` + (why ? ` · ${why}` : ""), "info");
+  }
+}
+
+/* 실제 렌더 — 후처리가 터지면 그 자리에서 직접 렌더로 넘어간다 */
+function drawScene() {
+  if (diag.stage < 2 && composer) {
+    try { composer.render(); diag.drawn++; return; }
+    catch (e) {
+      showDiag("후처리 렌더 오류 — 직접 렌더로 전환합니다 · " + msgOf(e), "err");
+      applyStage(2, "후처리 렌더 오류: " + msgOf(e));
+    }
+  }
+  renderer.render(scene, camera);
+  diag.drawn++;
+}
+
+/* 캔버스 중심부를 실제로 읽어 '그려졌는지' 확인한다 (검은 화면 자가 진단) */
+const probeBuf = new Uint8Array(24 * 24 * 4);
+function canvasIsBlack() {
+  let gl = null;
+  try { gl = renderer && renderer.getContext(); } catch { return false; }
+  if (!gl) return false;
+  if (gl.isContextLost && gl.isContextLost()) return true;
+  try {
+    renderer.setRenderTarget(null);
+    const w = gl.drawingBufferWidth | 0, h = gl.drawingBufferHeight | 0;
+    if (!w || !h) return false;
+    const bw = Math.min(24, w), bh = Math.min(24, h);
+    const x = Math.max(0, (w - bw) >> 1), y = Math.max(0, (h - bh) >> 1);
+    gl.readPixels(x, y, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, probeBuf);
+    for (let i = 0; i < bw * bh * 4; i += 4) {
+      if (probeBuf[i] > 3 || probeBuf[i + 1] > 3 || probeBuf[i + 2] > 3) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
+const selfCheck = { t0: 0, probes: 0, at: [2500, 4500, 7000, 9500], fpsT: 0, fpsN: 0, down: 0, done: false };
+function resetSelfCheck() {
+  selfCheck.t0 = performance.now(); selfCheck.probes = 0;
+  selfCheck.fpsT = selfCheck.t0; selfCheck.fpsN = 0; selfCheck.down = 0; selfCheck.done = false;
+  diag.blackProbes = 0; diag.okDraw = false;
+}
+
+function tickSelfCheck() {
+  if (NO_ADAPT || selfCheck.done) return;
+  const now = performance.now();
+  if (!selfCheck.t0) resetSelfCheck();
+  // 1) 첫 몇 초 — 캔버스가 정말 그려졌는지 (카메라가 자리를 잡고 프레임이 쌓인 뒤에 본다)
+  if (selfCheck.probes < selfCheck.at.length && now - selfCheck.t0 >= selfCheck.at[selfCheck.probes]) {
+    if (diag.drawn < 24) return;   // 아직 그릴 시간이 없었다 — 검다고 단정하지 않는다
+    selfCheck.probes++;
+    if (canvasIsBlack()) {
+      diag.blackProbes++;
+      if (diag.blackProbes >= 2 && diag.stage < 3) {
+        diag.blackProbes = 0;
+        applyStage(diag.stage + 1, "캔버스가 검은 화면");
+      }
+    } else { diag.blackProbes = 0; diag.okDraw = true; }
+    if (selfCheck.probes === selfCheck.at.length && !diag.okDraw) {
+      selfCheck.done = true;
+      showDiag("3D 화면을 그리지 못했습니다 · GPU " + (diag.gpu || "확인 불가")
+        + (diag.reasons.length ? " · " + diag.reasons.slice(-2).join(" / ") : ""), "err", true);
+      reportNative("FATAL: 3D 캔버스 검음 · stage " + diag.stage + " · " + (diag.gpu || "gpu?") + " · " + diag.reasons.slice(-2).join(" / "));
+    }
+  }
+  // 2) 프레임이 너무 느리면 화질을 한 단계 더 낮춘다
+  selfCheck.fpsN++;
+  if (now - selfCheck.fpsT >= 2000 && diag.drawn > 30) {
+    diag.fps = Math.round(selfCheck.fpsN * 1000 / (now - selfCheck.fpsT));
+    selfCheck.fpsT = now; selfCheck.fpsN = 0;
+    if (selfCheck.down < 2 && diag.fps && diag.fps < 20 && diag.stage < 2) {
+      selfCheck.down++;
+      applyStage(diag.stage + 1, `프레임 ${diag.fps}fps`);
+    }
+  }
+}
+
+/* GPU 컨텍스트를 잃으면(검은 화면) 스스로 재연결을 요청하고, 되돌아오면 다시 그린다 */
+let __restoreTimer = 0;
+function askRestore() {
+  try {
+    const gl = renderer.getContext();
+    if (!gl || !gl.isContextLost()) return;
+    const ext = gl.getExtension("WEBGL_lose_context");
+    if (ext && ext.restoreContext) ext.restoreContext();
+  } catch { /* */ }
+}
+canvas.addEventListener("webglcontextlost", (e) => {
+  diag.lost++;
+  try { e.preventDefault(); } catch { /* */ }
+  showDiag("GPU 컨텍스트가 끊겼습니다 — 3D 를 자동으로 다시 연결하는 중…", "warn", true);
+  reportNative("webglcontextlost #" + diag.lost + " · " + (diag.gpu || "gpu?"));
+  setTimeout(askRestore, 700);
+  clearTimeout(__restoreTimer);
+  __restoreTimer = setTimeout(askRestore, 2200);
+  // 7초가 지나도 돌아오지 않으면 네이티브가 화면을 한 번 새로 띄울 수 있게 알린다
+  setTimeout(() => {
+    try {
+      const gl = renderer.getContext();
+      if (gl && gl.isContextLost()) reportNative("FATAL: WebGL 컨텍스트 복구 실패 · " + (diag.gpu || "gpu?"));
+    } catch { /* */ }
+  }, 7000);
+}, false);
+canvas.addEventListener("webglcontextrestored", () => {
+  diag.restored++;
+  reportNative("webglcontextrestored · stage " + diag.stage);
+  buildComposer();
+  onViewportChange();
+  resetSelfCheck();
+  showDiag("3D 화면을 다시 연결했습니다" + (diag.stage > 0 ? ` · ${STAGES[diag.stage]} 모드` : ""), "ok");
+}, false);
+
+/* 3D 가 안 뜨는 원인이 스크립트 오류면 그것도 화면에 적는다 */
+addEventListener("error", (e) => {
+  if (diag.okDraw) return;
+  const msg = (e && (e.message || (e.error && e.error.message))) || "";
+  if (!msg) return;
+  diag.reasons.push("스크립트 오류: " + msg.slice(0, 160));
+  reportNative("js error: " + msg.slice(0, 200));
+  showDiag("3D 준비 중 오류: " + msg.slice(0, 160), "err", true);
+});
+
+buildComposer();
+applyStage(diag.stage, null);
 
 /* ═══════════════════════════════════════════ 우주 (생성형 성운 파노라마 + 천체 + 별 + 유성) ═══ */
 /* 스카이 돔 텍스처는 images 도구로 만든 2:1 성운 파노라마(2048×1024 webp)를
@@ -1690,6 +1976,31 @@ function startTalk() {
 /* ─────────────────────────────────────────── 말풍선 · 이름표 (3D→2D) */
 const bubWrap = $("#bubbles"), labelWrap = $("#labels");
 const bubEls = new Map(), tagEls = new Map();
+
+/* 상단 HUD(타이틀·버튼·지역 배너)가 차지하는 영역 — 말풍선이 그 밑으로 숨지 않게 한다 */
+const hudBoxes = [];
+function syncHudBoxes() {
+  hudBoxes.length = 0;
+  for (const sel of [".hud-top-left", ".hud-top-right", ".zone-banner"]) {
+    const node = $(sel);
+    if (!node) continue;
+    const r = node.getBoundingClientRect();
+    if (r.width > 2 && r.height > 2) hudBoxes.push({ l: r.left, r: r.right, b: r.bottom });
+  }
+}
+/* 말풍선/이름표가 내려와야 하는 최소 y (화면 좌표) */
+function hudSafeTop(cx, w) {
+  if (!hudBoxes.length) syncHudBoxes();
+  let top = 10;
+  const l = cx - w / 2, r = cx + w / 2;
+  for (const h of hudBoxes) {
+    if (r > h.l - 8 && l < h.r + 8) top = Math.max(top, h.b + 8);
+  }
+  return top;
+}
+syncHudBoxes();
+addEventListener("resize", syncHudBoxes);
+addEventListener("orientationchange", () => setTimeout(syncHudBoxes, 80));
 function buildOverlays() {
   bubWrap.textContent = ""; labelWrap.textContent = "";
   for (const a of AGENTS) {
@@ -1765,7 +2076,9 @@ function updateOverlays() {
     if (b && showB) {
       const bw = b.offsetWidth || 150, bh = b.offsetHeight || 40;
       const bx = clamp(p.x, 12 + bw / 2, innerWidth - 12 - bw / 2);
-      const by = clamp(p.y, bh + 12, innerHeight - 12);
+      // 상단 HUD 아래로 내린다(말풍선은 translate(-50%,-100%) 이므로 아랫변 y = 바닥 기준)
+      const lo = Math.min(innerHeight - 12, hudSafeTop(bx, bw) + bh);
+      const by = Math.max(lo, Math.min(p.y, innerHeight - 12));
       b.style.transform = `translate(${bx}px,${by}px) translate(-50%,-100%)`;
       b.classList.add("on");
     }
@@ -1773,7 +2086,7 @@ function updateOverlays() {
     if (t && showT) {
       const tw = t.offsetWidth || 60, th = t.offsetHeight || 16;
       const tx2 = clamp(p.x, 12 + tw / 2, innerWidth - 12 - tw / 2);
-      const ty2 = clamp(p.y + 16, th, innerHeight - th);
+      const ty2 = Math.max(hudSafeTop(tx2, tw) + th / 2, Math.min(p.y + 16, innerHeight - th));
       t.style.transform = `translate(${tx2}px,${ty2}px) translate(-50%,-50%)`;
       t.classList.add("on");
     }
@@ -2252,9 +2565,9 @@ function animate() {
   warmFill.position.set(meRec.pos.x, meRec.pos.y + 24, meRec.pos.z);
   islandGlow.position.set(meRec.pos.x, meRec.pos.y + 13, meRec.pos.z + 2);
 
-  composer.render();
+  drawScene();
+  tickSelfCheck();
 }
-
 /* ─────────────────────────────────────────── 리사이즈 · 화면 회전 */
 function resetJoy(keepIdle = true) {
   if (!keepIdle) { joy.active = false; joy.x = 0; joy.y = 0; joy.id = null; }
@@ -2268,9 +2581,10 @@ function onViewportChange() {
   const changed = w !== __lastW || h !== __lastH;
   __lastW = w; __lastH = h;
   const d = fitFov();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, diag.stage === 0 ? (APP_UA ? 1.75 : 2) : 1));
   renderer.setSize(w, h);
-  composer.setSize(w, h);
+  if (composer) composer.setSize(w, h);
+  syncHudBoxes();
   if (!cam.userZoomed) { cam.pitch = d.pitch; cam.dist = d.dist; }
   // 실제로 화면 크기가 바뀐 회전·리사이즈에서만 조이스틱을 놓는다(중간에 입력이 끊기지 않게).
   if (changed) resetJoy(false);
@@ -2356,6 +2670,20 @@ $("#shText").addEventListener("input", (e) => { $("#shCount").textContent = `${e
 /* ─────────────────────────────────────────── 시작 */
 async function boot() {
   renderHUD();
+  /* 첫 프레임부터 제대로 보이게 카메라를 제자리에 놓는다(UserData (0,0,0) 에서 날아오면 제단 속이 검게 보인다) */
+  try {
+    const me0 = chars.get(ME.id);
+    if (me0) {
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      camera.position.set(
+        me0.pos.x + Math.sin(cam.yaw) * cp * cam.dist,
+        me0.pos.y + 2.9 + sp * cam.dist,
+        me0.pos.z + Math.cos(cam.yaw) * cp * cam.dist
+      );
+      camera.lookAt(me0.pos.x, me0.pos.y + 2.9, me0.pos.z);
+    }
+  } catch { /* 위치를 못 잡으면 기본 카메라로 */ }
+  resetSelfCheck();
   renderer.setAnimationLoop(animate);
   setTimeout(() => $("#loading").classList.add("done"), 650);
   refresh().then(() => renderBubbleState()).catch(() => {});
@@ -2370,6 +2698,18 @@ boot();
 window.__sanctum = {
   chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg, joy, bloomPass, composer, SPINNERS,
   PLANETS, FACILITIES, facilityWorld,
+  /* 화질·진단(검은 화면 자가 복구) 상태 */
+  quality: () => ({
+    stage: diag.stage, name: STAGES[diag.stage], app: APP_UA, mobile: MOBILE,
+    dpr: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+    composer: !!composer, bloom: !!(bloomPass && bloomPass.enabled),
+    lost: diag.lost, restored: diag.restored, drawn: diag.drawn,
+    okDraw: diag.okDraw, fps: diag.fps, gpu: diag.gpu, webgl: diag.webgl,
+    reasons: diag.reasons.slice(-4),
+  }),
+  diag: () => ({ ...diag, reasons: diag.reasons.slice(-6) }),
+  setQuality: (n, why = "직접 지정") => { applyStage(n, why); return diag.stage; },
+  probe: () => ({ black: canvasIsBlack(), stage: diag.stage }),
   heightAt: (pid, x, z) => { const d = PLANETS[pid]; return d.pos.y + terrainAt(d, x - d.pos.x, z - d.pos.z); },
   sprintOn: (v) => { S.sprint = !!v; $("#actSprint")?.classList.toggle("on", !!v); },
   input: () => moveInput(),

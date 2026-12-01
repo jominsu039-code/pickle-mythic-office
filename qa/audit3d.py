@@ -45,8 +45,17 @@ def run(root: Path, runtime: dict | None):
 
     # ── 1. 부트스트랩 · API ──────────────────────────────────────────────
     m = re.search(r'"three"\s*:\s*"([^"]+)"', html)
-    add("R01", P0, bool(m and "three@0.187.0" in m.group(1)),
-        f"three 버전 고정: {m.group(1) if m else '없음'}", "import map에 three@0.187.0 고정")
+    three_ref = m.group(1) if m else ""
+    vendored = (root / "v3/vendor/three/three.core.js").exists() and (root / "v3/vendor/three/three.module.js").exists()
+    rev = ""
+    if vendored:
+        core = read(root / "v3/vendor/three/three.core.js")
+        rm = re.search(r"REVISION = '(\d+)'", core)
+        rev = rm.group(1) if rm else ""
+    local_ref = three_ref.startswith("./") or three_ref.startswith("/")
+    add("R01", P0, ("three@0.187.0" in three_ref) or (vendored and local_ref and rev == "187"),
+        f"three 0.187 고정: {three_ref or '없음'}" + (f" · 내장 r{rev}" if vendored else ""),
+        "import map 에 three@0.187.0 고정 또는 v3/vendor 에 r187 내장(오프라인·CDN 차단 대비)")
     add("R02", P1, bool(re.search(r'"three/addons/"', html)),
         "three/addons 경로 등록", "addons 유틸(mergeGeometries 등)용 import map 항목")
 
@@ -178,6 +187,25 @@ def run(root: Path, runtime: dict | None):
     add("R45", P0, "buildRankGear" in figs and all(k in figs for k in ["rank === 0", "rank === 1", "rank === 2", "rank === 3"]),
         "0~4계급별 장신구 분기", "왕관·후광·견갑·홀로그램 패드·후드")
     add("R46", P1, "skirtGeo" in figs and "capeGeo" in figs, "로브·망토 주름 곡면", "")
+
+    # ── 7. 검은 화면 안전장치 (2026-12-02 · WebView GPU 소실 대응) ────────
+    add("R47", P0, "webglcontextlost" in js and "webglcontextrestored" in js and "restoreContext" in js,
+        "GPU 컨텍스트 소실 감지·재연결", "검은 화면이 되면 스스로 복구를 요청해야 한다")
+    add("R48", P0, "readPixels" in js and "canvasIsBlack" in js and "applyStage" in js and len(re.findall(r'STAGES\s*=\s*\[', js)) == 1,
+        "캔버스 픽셀 검사 → 화질 자동 강등(단계)", "그렸는지 실제로 확인해야 조용한 검은 화면을 막을 수 있다")
+    add("R49", P0, ('id="diag"' in html) and ('.diag{' in all_css.replace("\n", "").replace(" ", "")),
+        "진단 배너 DOM + 스타일", "3D 실패 사유를 화면에 보여 준다")
+    add("R50", P0, "composer.render()" in js and "renderer.render(scene, camera)" in js and "try { composer.render();" in js,
+        "후처리 실패 시 직접 렌더 폴백", "후처리 한 줄에 목숨을 걸지 않는다")
+    add("R51", P1, "halfFloatOK" in js and "EXT_color_buffer_float" in js,
+        "HalfFloat 렌더타깃 지원 확인", "확장 없는 GPU 에서는 UnsignedByte 로 대체")
+    add("R52", P0, "hudSafeTop" in js and "syncHudBoxes" in js,
+        "말풍선이 상단 HUD(타이틀·버튼)를 피해 배치", "좌상단 겹침 방지")
+    abtn = re.search(r"\.abtn\{([^}]*)\}", all_css.replace("\n", " "))
+    ab = abtn.group(1) if abtn else ""
+    add("R53", P1, "display:flex" in ab.replace(" ", "") and "justify-content:center" in ab.replace(" ", "")
+        and "padding:0" in ab.replace(" ", "") and "line-height:1" in ab.replace(" ", ""),
+        "액션 버튼 글자 중앙 정렬(flex·padding 0·행간 1)", "질주/점프 글씨 쏠림 방지")
     # 6 갈래 다리 · 16 시설
     if runtime:
         add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")

@@ -113,12 +113,17 @@ img{display:block;max-width:100%}
   display:flex;flex-direction:column;gap:9px;align-items:flex-end;z-index:12;
 }
 .abtn{
-  width:56px;height:56px;border-radius:50%;display:grid;place-items:center;
+  width:56px;height:56px;border-radius:50%;
+  /* 글자가 원 안 정중앙에 오도록 flex 중앙정렬 + 여백·행간·자간 고정
+     (기본 버튼 padding 1px 6px · normal line-height · 음수 자간이면 한쪽으로 쏠려 보인다) */
+  display:flex;align-items:center;justify-content:center;
+  padding:0;line-height:1;text-align:center;letter-spacing:0;
   background:linear-gradient(150deg,rgba(246,224,171,.96),rgba(200,158,74,.96));
-  color:#221806;font-size:11px;font-weight:900;letter-spacing:-.02em;
+  color:#221806;font-size:11px;font-weight:900;
   box-shadow:0 14px 30px -18px #000, inset 0 1px 2px rgba(255,255,255,.7);
   transition:transform .14s;
 }
+.abtn > svg{display:block;margin:0}
 .abtn:active{transform:scale(.93)}
 .abtn.ghost{
   width:44px;height:44px;background:rgba(16,22,38,.88);color:var(--gold-2);
@@ -280,6 +285,30 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center;text-decor
   font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .24s,transform .24s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.err{background:rgba(120,32,32,.96);color:#ffd9d4}
+
+/* 진단 배너 — 3D 가 그려지지 않을 때 검은 화면 대신 이유를 보여 준다 */
+.diag{
+  position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;
+  width:max-content;max-width:min(58vw,540px);
+  padding:8px 10px 8px 9px;border-radius:13px;
+  background:rgba(12,17,28,.95);color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--line),0 18px 40px -24px #000;
+  font-size:11.5px;line-height:1.38;font-weight:600;letter-spacing:-.01em;
+  backdrop-filter:blur(10px);z-index:70;pointer-events:auto;
+}
+.diag[hidden]{display:none}
+.diag-ico{
+  flex:0 0 18px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  padding:0;line-height:1;font-size:11px;font-weight:900;background:#6b5326;color:#f6e0ab;
+}
+.diag[data-kind="err"]{box-shadow:inset 0 0 0 1px rgba(240,120,120,.55),0 18px 40px -24px #000}
+.diag[data-kind="err"] .diag-ico{background:#5a1f1f;color:#ffb4b4}
+.diag[data-kind="ok"] .diag-ico{background:#17402f;color:#8fe8c0}
+.diag[data-kind="info"] .diag-ico{background:#1d2b4a;color:#a9c6f5}
+.dmsg{flex:1 1 auto;min-width:0}
+.dclose{flex:0 0 auto;padding:0;width:18px;height:18px;display:flex;align-items:center;justify-content:center;
+  line-height:1;border-radius:6px;color:var(--ink-3);font-size:10px}
 
 /* 로딩 */
 #loading{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#05070d;
