@@ -38,7 +38,7 @@ const PLANETS = {
   sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x7a5c24, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
   knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x24304a, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
   art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x46284a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x262348, pos: new THREE.Vector3(2, 15, -68),     r: 21 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2b2550, pos: new THREE.Vector3(2, 21, -84),     r: 21 },
 };
 
 const FACILITIES = {
@@ -204,8 +204,26 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.42;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070d);
-scene.fog = new THREE.FogExp2(0x05070d, 0.0042);
+scene.fog = new THREE.FogExp2(0x05070d, 0.0032);
+
+/* 성운 돔 — 하늘이 검은 판이 아니라 색을 띠도록 */
+(function skyDome() {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 512;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, "#0a0c1e"); g.addColorStop(0.45, "#141232"); g.addColorStop(0.75, "#1c1436"); g.addColorStop(1, "#07080f");
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+  const blobs = [[180, 150, 260, "rgba(96,74,190,.30)"], [520, 90, 300, "rgba(46,120,150,.22)"], [820, 200, 240, "rgba(150,90,180,.24)"], [340, 300, 320, "rgba(60,50,140,.22)"], [700, 360, 280, "rgba(120,80,60,.16)"]];
+  for (const [bx, by, br, col] of blobs) {
+    const rg = x.createRadialGradient(bx, by, 0, bx, by, br);
+    rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = rg; x.beginPath(); x.arc(bx, by, br, 0, 7); x.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false }));
+  scene.add(dome);
+})();
 
 const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 900);
 function fitFov() {
@@ -651,6 +669,19 @@ function decorate() {
       }
       placed++;
     }
+    // 잔디·수정 파편 (한 번에 병합)
+    const tuftMat = leafCache(tones[key_]);
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = 5 + Math.random() * (p.r * 0.85);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (FACILITIES[key_].some((f) => Math.hypot(f.x - x, f.z - z) < 3.4)) continue;
+      const h = 0.28 + Math.random() * 0.5;
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.09 + Math.random() * 0.06, h, 4), tuftMat);
+      t.position.set(x, h / 2, z);
+      t.rotation.y = Math.random() * 3;
+      g.add(t);
+    }
   }
 }
 decorate();
@@ -818,9 +849,26 @@ function spawnChar(def, isPlayer = false) {
   return rec;
 }
 
+// 먼 곳의 작은 달들 (깊이감)
+(function moons() {
+  const conf = [[-180, 90, -260, 9, 0x8fb8e8], [210, 130, -300, 12, 0xf0a3c0], [60, -40, -220, 6, 0xe2be6c]];
+  for (const [x, y, z, r, hex] of conf) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, metalness: 0.1, emissive: new THREE.Color(hex).multiplyScalar(0.14) }));
+    m.position.set(x, y, z); scene.add(m);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.7, 0.12, 6, 64), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.25 }));
+    ring.position.copy(m.position); ring.rotation.x = Math.PI / 2 - 0.3; scene.add(ring);
+  }
+})();
+
 // 플레이어(회장) + 17명 NPC
 spawnChar(ME, true);
 for (const a of AGENTS) spawnChar(a, false);
+
+/* 플레이어 발밑 금빛 링 */
+const meRing = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.42, 48),
+  new THREE.MeshBasicMaterial({ color: 0xf6e0ab, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+meRing.rotation.x = -Math.PI / 2;
+scene.add(meRing);
 
 /* ─────────────────────────────────────────── 입력 */
 const keys = new Set();
@@ -1342,6 +1390,11 @@ function animate() {
 
   // 행성 자전(은은하게)
   for (const [k, g] of planetObjs) if (k === "sun") g.rotation.y = Math.sin(t * 0.02) * 0.02;
+
+  // 플레이어 링
+  const meRec = chars.get(ME.id);
+  meRing.position.set(meRec.pos.x, meRec.pos.y + 0.07, meRec.pos.z);
+  meRing.rotation.z += dt * 0.5;
 
   // 떠다니는 등불
   for (const l of floaters) {
