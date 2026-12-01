@@ -996,7 +996,12 @@ function spawnChar(def, isPlayer = false) {
 
   const fac = FACILITIES[def.planet][0];
   const fw = facilityWorld.get(`${def.planet}:${fac.id}`);
-  const start = fw ? fw.spots[Math.floor(Math.random() * fw.spots.length)].clone() : new THREE.Vector3(0, 0, 0);
+  // 회장은 제단 앞(카메라 쪽 +z) 자리에서 시작해, 첫 화면에 제단을 등지고 서지 않게 한다.
+  const start = fw
+    ? (isPlayer
+        ? fw.spots.reduce((a, b) => (b.z > a.z ? b : a), fw.spots[0]).clone()
+        : fw.spots[Math.floor(Math.random() * fw.spots.length)].clone())
+    : new THREE.Vector3(0, 0, 0);
   root.position.copy(start);
   scene.add(root);
 
