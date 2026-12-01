@@ -68,3 +68,41 @@ GitHub Pages CDN이 에셋을 캐시하므로 CSS/JS를 고칠 때마다 `index.
 - 캡처: `qa/shot.py`(모바일·데스크톱), `qa/tour.py`(4행성), `qa/portraits.py`(초상화)
 
 > 카메라 기본값은 모바일 28 · 데스크톱 26 거리에서 인물이 화면 1/3을 차지하도록 잡았습니다.
+
+## v5 (2026-12-01) — 발밑 원 제거 · 가로 모드
+
+### 1) 피규어 발밑의 인위적인 원 전부 제거
+
+| 걷어낸 것 | 위치 |
+|---|---|
+| 아크릴 받침대(원판 + 발광 테두리 토러스) | `v3/game.js` `makePedestal()` — 18명 전원 |
+| 발밑 상태등(받침대 앞 작은 구) | `makeStatusDot()` |
+| 회장 발밑 금빛 링 | `meRing` (RingGeometry 1.05~1.42) |
+
+남은 것은 **접지 그림자(블롭 섀도) 하나**뿐입니다. 상태 구분은 바닥이 아니라
+머리 위 **호기 배지 테두리 색**(`badgeTexture`)과 이름표·HUD 알약(근무 4 · 대기 13)으로 합니다.
+
+### 2) 가로 모드
+
+- `v3/game.css` — `(orientation:landscape) and (max-height:600px)` 블록에서 타이틀·버튼 축소,
+  조이스틱 좌하단 96px, 액션 버튼 우하단 **가로 배치**, 대화 카드 52vw, 드로어·모달·토스트 재배치.
+- 조이스틱은 `(hover:none), (pointer:coarse)` 이면 화면 폭과 상관없이 표시(예전엔 700px 이하에서만).
+- `v3/game.js` — `resize`·`orientationchange`·`visualViewport.resize`·`screen.orientation.change`에서
+  `onViewportChange()`로 렌더러·후처리·카메라 aspect/fov·오버레이 좌표를 다시 계산.
+  회전 직후 폭·높이가 늦게 바뀌는 WebView를 위해 60ms·300ms 뒤 한 번 더 맞춥니다.
+  화면 크기가 실제로 바뀐 때만 조이스틱을 놓아, 드래그 중 입력이 끊기지 않습니다.
+- 가로 카메라: `a > 1.5 && innerHeight < 560` 이면 fov 44 · pitch 0.40 · dist 22.
+- 이동은 카메라 기준 앞/뒤/좌/우(+가로 횡이동) 전 방향. 조이스틱·WASD 모두 동일한 `moveInput()`을 씁니다.
+
+### 검증 (2026-12-01)
+
+- `python3 qa/audit3d.py . --runtime qa/runtime.json` → **47/47 통과 (100점)**
+  (R34 발밑 원 제거, R35~R37 가로 모드·회전·터치 조이스틱 검사 추가)
+- `python3 qa/landscape.py qa/out land|port|rot|desk` — 844×390·390×844·회전·데스크톱
+  - 피규어 그룹 안 발밑 원판/링: **0건**, 발밑 바로 아래 다른 원형 메시: **0건**
+  - 조이스틱 4방향·WASD 4방향 입력 매핑(x/y)·실제 이동 방향 모두 정상
+  - 세로 → 가로 회전: aspect 0.462 → 2.164, fov 54 → 44, 캔버스 844×390, 조이스틱 재배치, 이동 계속됨
+- `python3 qa/runtime_measure.py` — 기본 카메라 3화면 실측(최대): 드로우콜 **245** · 삼각형 **328,870** · 텍스처 37
+  (가로 화면이 세로보다 넓게 보여 삼각형이 늘어 RT3 예산을 32만 → 35만으로 조정·명시)
+- 캡처: `downloads/office_v5_landscape.png`(844×390), `downloads/office_v5_mobile.png`(390×844)
+

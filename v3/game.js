@@ -13,7 +13,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { buildArtToy, FIG_SPEC, blobShadowTexture } from "./figures.js";
+import { buildArtToy, FIG_SPEC, blobShadowTexture, badgeTexture } from "./figures.js";
 import { makeMaterials, addGardenTree, addRock, addGrassPatch, bakeGroup, rng } from "./env.js";
 import { buildStructure } from "./structures.js";
 
@@ -238,6 +238,10 @@ function camDefaults() {
   const a = innerWidth / innerHeight;
   const portrait = a < 0.9;
   const wide = a > 1.9;
+  // 가로로 눕힌 폰(예: 844×390)은 세로가 짧으니 같은 인물 크기를 유지하면서
+  // 좌우를 넓게 보여 주도록 시야각·높이·거리를 따로 잡는다.
+  const flat = a > 1.5 && innerHeight < 560;
+  if (flat) return { fov: 44, pitch: 0.40, dist: 22 };
   return {
     fov: portrait ? 54 : a < 1.3 ? 50 : wide ? 38 : 44,
     pitch: portrait ? 0.42 : wide ? 0.37 : 0.42,
@@ -972,40 +976,9 @@ function groundAt(x, z) {
 
 /* ─────────────────────────────────────────── 캐릭터 (입체 3D 피규어) */
 /* ═══════════════════════════════════════════ 3D 아트토이 피규어 ═══════════════════════════════════════════ */
-/* 상태 점 색 · 받침대 색 */
-const ST_DOT = { working: 0x74f0b4, away: 0x94a6c8, waiting: 0xffc978 };
-const PED_STYLE = { me: 0xf0cf8a, core: 0xe2be6c, pally: 0xf0a3c0, haq: 0xa78bfa, cue: 0x8e97d8, misc: 0x6fb4d8 };
-
-/** 발밑 작은 아크릴 받침대 (아트토이 전시대) */
-function makePedestal(h, color, accent) {
-  const g = new THREE.Group();
-  const R = h * 0.30, H = h * 0.035;
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(R, R * 1.06, H, 32, 1),
-    new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, metalness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 1.2 })
-  );
-  base.position.y = -H / 2;
-  base.receiveShadow = true;
-  g.add(base);
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(R * 0.995, h * 0.006, 6, 40),
-    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.55 })
-  );
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.002;
-  g.add(rim);
-  g.userData.rim = rim;
-  return g;
-}
-
-/** 상태 점 — 받침대 앞에 떠 있는 작은 등불 */
-function makeStatusDot(h, color) {
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(h * 0.028, 10, 8),
-    new THREE.MeshBasicMaterial({ color }));
-  dot.position.set(0, h * 0.02, h * 0.33);
-  dot.userData.baseY = dot.position.y;
-  return dot;
-}
+/* 상태 색 — 발밑 원·받침대 없이 이름표 점과 호기 배지 테두리 색으로만 알린다. */
+const ST_HEX = { working: "#74f0b4", away: "#94a6c8", waiting: "#ffc978" };
+const BADGE_GOLD = "#f1d69a";
 
 const SHADOW_TEX = blobShadowTexture();
 
@@ -1014,14 +987,8 @@ const chars = new Map();   // id → {def, root, shadow, pos, ...}
 function spawnChar(def, isPlayer = false) {
   const h = isPlayer ? 3.05 : 2.80;
   const type = FIG_SPEC[def.fig] ? def.fig : "pally";
-  const art = FIG_SPEC[type];
   const detail = isPlayer ? "full" : "lite";
-  const root = buildArtToy(type, { h, inst: def.inst, detail });
-
-  const ped = makePedestal(h, isPlayer ? PED_STYLE.me : (PED_STYLE[def.group] || PED_STYLE.misc), art.aura);
-  root.add(ped);
-  const dot = makeStatusDot(h, ST_DOT[def.status] || ST_DOT.waiting);
-  root.add(dot);
+  const root = buildArtToy(type, { h, inst: def.inst, badgeTint: ST_HEX[def.status] || ST_HEX.waiting, detail });
 
   const fac = FACILITIES[def.planet][0];
   const fw = facilityWorld.get(`${def.planet}:${fac.id}`);
@@ -1036,7 +1003,7 @@ function spawnChar(def, isPlayer = false) {
   scene.add(shadow);
 
   const rec = {
-    def, root, sprite: root, shadow, isPlayer, h, ped, dot,
+    def, root, sprite: root, shadow, isPlayer, h,
     pos: start.clone(), path: [], wait: Date.now() + rand(500, 6000),
     speed: isPlayer ? 9 : rand(2.2, 3.1), bobT: rand(0, 6), moving: false,
     walkPhase: rand(0, 6), facing: Math.PI, lastDot: def.status || "waiting",
@@ -1048,12 +1015,6 @@ function spawnChar(def, isPlayer = false) {
 // 플레이어(회장) + 17명 NPC
 spawnChar(ME, true);
 for (const a of AGENTS) spawnChar(a, false);
-
-/* 플레이어 발밑 금빛 링 */
-const meRing = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.42, 48),
-  new THREE.MeshBasicMaterial({ color: 0xf6e0ab, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-meRing.rotation.x = -Math.PI / 2;
-scene.add(meRing);
 
 /* ─────────────────────────────────────────── 입력 */
 const keys = new Set();
@@ -1129,7 +1090,7 @@ const joy = { x: 0, y: 0, active: false, id: null };
 const joyEl = $("#joy"), nubEl = $("#joyNub");
 function joyStart(e) {
   joy.active = true; joy.id = e.pointerId;
-  joyEl.setPointerCapture?.(e.pointerId);
+  try { joyEl.setPointerCapture?.(e.pointerId); } catch { /* 합성 포인터 등 캡처가 안 되는 경우 무시 */ }
   joyMove(e);
 }
 function joyMove(e) {
@@ -1619,14 +1580,16 @@ function placeSprite(rec, t) {
   const squash = moving ? 1 + Math.sin(rec.walkPhase * 2) * 0.035 : 1 + Math.sin(t * 1.9 + rec.bobT) * 0.009;
   inner.scale.set(1 - (squash - 1) * 0.6, squash, 1 - (squash - 1) * 0.6);
 
-  // 상태 점 색 동기화 (근무 중 / 자리비움 / 연동 대기)
+  // 상태는 발밑 원이 아니라 머리 위 호기 배지 테두리 색으로만 바뀐다 (근무·자리비움·연동 대기)
   const st = statusOf(rec.def.id);
   if (st !== rec.lastDot) {
     rec.lastDot = st;
-    if (rec.dot) rec.dot.material.color.setHex(ST_DOT[st] || ST_DOT.waiting);
+    const sp = P.meshes.badge;
+    if (sp && rec.def.inst) {
+      sp.material.map = badgeTexture(rec.def.inst, ST_HEX[st] || ST_HEX.waiting);
+      sp.material.needsUpdate = true;
+    }
   }
-  if (rec.dot) rec.dot.position.y = (rec.dot.userData.baseY ?? 0) + Math.sin(t * 2.4 + rec.bobT) * 0.012;
-  if (rec.ped && rec.ped.userData.rim) rec.ped.userData.rim.material.opacity = 0.42 + Math.sin(t * 2 + rec.bobT) * 0.14;
 
   // 호기 배지 — 살짝 떠서 흔들리기
   if (P.meshes.badge) {
@@ -1680,11 +1643,6 @@ function animate() {
   // 행성 자전(은은하게)
   for (const [k, g] of planetObjs) if (k === "sun") g.rotation.y = Math.sin(t * 0.02) * 0.02;
 
-  // 플레이어 링
-  const meRec = chars.get(ME.id);
-  meRing.position.set(meRec.pos.x, meRec.pos.y + 0.07, meRec.pos.z);
-  meRing.rotation.z += dt * 0.5;
-
   // 우주 (성운 셰이더·별 반짝임·천체·유성)
   updateSpace(dt, t);
 
@@ -1711,6 +1669,7 @@ function animate() {
   camLight.position.set(camera.position.x, camera.position.y, camera.position.z);
 
   // 그림자 카메라가 플레이어를 따라갑니다 (좁은 범위 → 선명한 그림자)
+  const meRec = chars.get(ME.id);
   key.position.set(meRec.pos.x + 30, meRec.pos.y + 40, meRec.pos.z + 26);
   key.target.position.set(meRec.pos.x, meRec.pos.y, meRec.pos.z);
   key.target.updateMatrixWorld();
@@ -1719,13 +1678,47 @@ function animate() {
   composer.render();
 }
 
-/* ─────────────────────────────────────────── 리사이즈 */
-addEventListener("resize", () => {
+/* ─────────────────────────────────────────── 리사이즈 · 화면 회전 */
+function resetJoy(keepIdle = true) {
+  if (!keepIdle) { joy.active = false; joy.x = 0; joy.y = 0; joy.id = null; }
+  if (nubEl) nubEl.style.transform = "translate(0,0)";
+}
+
+let __lastW = 0, __lastH = 0;
+function onViewportChange() {
+  const w = innerWidth, h = innerHeight;
+  if (!w || !h) return;
+  const changed = w !== __lastW || h !== __lastH;
+  __lastW = w; __lastH = h;
   const d = fitFov();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
   if (!cam.userZoomed) { cam.pitch = d.pitch; cam.dist = d.dist; }
+  // 실제로 화면 크기가 바뀐 회전·리사이즈에서만 조이스틱을 놓는다(중간에 입력이 끊기지 않게).
+  if (changed) resetJoy(false);
+  renderBubbleState();
+  updateOverlays();
+}
+
+let __vpTimer = 0;
+function scheduleViewportChange() {
+  clearTimeout(__vpTimer);
+  __vpTimer = setTimeout(onViewportChange, 70);
+}
+
+addEventListener("resize", onViewportChange);addEventListener("orientationchange", () => {
+  // 일부 안드로이드 WebView 는 회전 직후 innerWidth/Height 가 늦게 바뀐다 — 두 번 맞춘다.
+  onViewportChange();
+  setTimeout(onViewportChange, 60);
+  setTimeout(onViewportChange, 300);
 });
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", scheduleViewportChange);
+}
+if (window.screen && screen.orientation && screen.orientation.addEventListener) {
+  screen.orientation.addEventListener("change", () => { onViewportChange(); setTimeout(onViewportChange, 300); });
+}
 
 /* ─────────────────────────────────────────── HUD 이벤트 */
 $("#chatMode").addEventListener("click", () => {
@@ -1786,7 +1779,9 @@ boot();
 
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
-  chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg,
+  chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg, joy,
+  input: () => moveInput(),
+  step: (n = 60, dt = 1 / 60) => { for (let i = 0; i < n; i++) updatePlayer(dt); return { x: +chars.get(ME.id).pos.x.toFixed(2), z: +chars.get(ME.id).pos.z.toFixed(2) }; },
   freeze: (v) => { S.frozen = !!v; },
   stop: () => { renderer.setAnimationLoop(null); renderer.render(scene, camera); },
   start: () => { renderer.setAnimationLoop(animate); },

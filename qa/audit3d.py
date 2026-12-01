@@ -150,6 +150,17 @@ def run(root: Path, runtime: dict | None):
     add("R33", P1, "crystalShape" in structs and "roofTile" in structs,
         "수정 결정·기와지붕 정밀 모델", "")
 
+    # ── 4c. 발밑 원 제거 · 가로 모드 (2026-12-01 v5) ───────────────
+    banned = [k for k in ("makePedestal", "PED_STYLE", "meRing", "makeStatusDot") if k in js]
+    add("R34", P0, not banned, "피규어 발밑 원판·링·받침대·플레이어 링 제거" + (f" (남음: {banned})" if banned else ""),
+        "접지 그림자만 남기고 발밑 원형 메시 금지")
+    add("R35", P1, "orientation:landscape" in all_css.replace(" ", "") and "safe-area-inset-left" in all_css,
+        "가로 모드 레이아웃(방향·좌우 노치 여백)", "폰을 눕혔을 때 HUD 재배치")
+    add("R36", P1, "orientationchange" in js and "visualViewport" in js,
+        "회전·뷰포트 변경 즉시 재계산", "resize 만으로는 늦게 반영되는 기기 대응")
+    add("R37", P1, "pointer:coarse" in all_css.replace(" ", ""),
+        "터치 기기는 폭과 무관하게 조이스틱 표시", "가로 844px 에서 조이스틱이 사라지지 않게")
+
     # ── 5. 런타임 측정값 ─────────────────────────────────────────────────
     if runtime:
         add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")
@@ -158,7 +169,7 @@ def run(root: Path, runtime: dict | None):
         # 시설 12곳 정밀 모델링, 지면/대리석/판석/목재/금속 절차 PBR 을 반영해
         # 장면 밀도가 크게 올라간 만큼 예산을 현실 수치로 다시 잡았습니다.
         add("RT2", P0, runtime.get("drawCalls", 9999) <= 280, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤280, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
-        add("RT3", P1, runtime.get("triangles", 9e9) <= 320000, f"삼각형 {runtime.get('triangles')} (≤32만·입체 피규어 18구 포함)", "")
+        add("RT3", P1, runtime.get("triangles", 9e9) <= 350000, f"삼각형 {runtime.get('triangles')} (≤35만·입체 피규어 18구 포함)", "가로 카메라(844×390)가 세로보다 넓게 보므로 최대값 기준")
         add("RT4", P1, runtime.get("textures", 999) <= 48, f"텍스처 {runtime.get('textures')}개 (≤48)", "")
         add("RT5", P0, runtime.get("planets") == 4, f"행성 {runtime.get('planets')}곳 (=4)", "")
         add("RT6", P0, runtime.get("facilities", 0) >= 12, f"시설 {runtime.get('facilities')}곳 (≥12)", "")
