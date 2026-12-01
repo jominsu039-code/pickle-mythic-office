@@ -80,7 +80,10 @@ GitHub Pages CDN이 에셋을 캐시하므로 CSS/JS를 고칠 때마다 `index.
 | 회장 발밑 금빛 링 | `meRing` (RingGeometry 1.05~1.42) |
 
 남은 것은 **접지 그림자(블롭 섀도) 하나**뿐입니다. 상태 구분은 바닥이 아니라
-머리 위 **호기 배지 테두리 색**(`badgeTexture`)과 이름표·HUD 알약(근무 4 · 대기 13)으로 합니다.
+머리 위 **호기 배지 테두리 색**(`badgeTexture`)과 **이름표 안의 상태 점**, HUD 알약(근무 4 · 대기 13)으로 합니다.
+
+곁들여 고친 것: 발밑 받침대가 없어지면서 드러난 두 가지 — 제단(altar) 대기 자리를 단 바깥 링(5.6~6.4)으로
+옮겨 피규어가 단에 파묻히지 않게 했고, 회장은 첫 화면에서 제단 앞(+z) 자리에서 시작합니다.
 
 ### 2) 가로 모드
 
@@ -104,5 +107,7 @@ GitHub Pages CDN이 에셋을 캐시하므로 CSS/JS를 고칠 때마다 `index.
   - 세로 → 가로 회전: aspect 0.462 → 2.164, fov 54 → 44, 캔버스 844×390, 조이스틱 재배치, 이동 계속됨
 - `python3 qa/runtime_measure.py` — 기본 카메라 3화면 실측(최대): 드로우콜 **245** · 삼각형 **328,870** · 텍스처 37
   (가로 화면이 세로보다 넓게 보여 삼각형이 늘어 RT3 예산을 32만 → 35만으로 조정·명시)
+- `python3 qa/live_check.py` — 라이브 Pages에서 18명·발밑 원 0·조이스틱 표시·가로 액션 행 배치·오류 0 확인
 - 캡처: `downloads/office_v5_landscape.png`(844×390), `downloads/office_v5_mobile.png`(390×844)
+- APK 1.1.0(versionCode 2) 재빌드: 내장 `v3/game.js?v=60` · `v3/game.css?v=15`, `apksigner` v2 서명 검증, 전체화면·fullSensor
 
