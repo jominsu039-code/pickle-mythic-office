@@ -904,7 +904,7 @@ function buildFacilities() {
       if (f.kind === "fountain") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 48, 1, true), M.gold)).position.y = 0.4;
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.1, 48), M.stone)).position.y = 0.12;
-        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2aa87c, 0.32, 0.9));
+        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), new THREE.MeshStandardMaterial({ color: 0x1d6f5c, roughness: 0.15, metalness: 0.5, emissive: 0x0d4a3c, emissiveIntensity: 0.5, envMapIntensity: 1.4 }));
         water.rotation.x = -Math.PI / 2; water.position.y = 0.62; base.add(water);
         add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.4, 12), M.gold)).position.y = 1.3;
         const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), glow(0x9ff5cf, 0.8));
@@ -1064,7 +1064,7 @@ function buildFacilities() {
       /* 시설 앞 광장 */
       const plazaR = spotRadius + 0.9;
       const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 40), new THREE.MeshStandardMaterial({
-        color: 0x6b6350, roughness: 0.9, metalness: 0.12, envMapIntensity: 0.45,
+        color: 0x4f4a44, roughness: 0.88, metalness: 0.15, envMapIntensity: 0.5,
       }));
       plaza.rotation.x = -Math.PI / 2;
       plaza.position.y = 0.035;
