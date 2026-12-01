@@ -620,7 +620,7 @@ const glow = (hex, i = 1.6, op = 1) => {
 const leafMats = new Map();
 function leafCache(tone) {
   if (!leafMats.has(tone)) {
-    leafMats.set(tone, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.35, emissive: new THREE.Color(tone).multiplyScalar(0.35), flatShading: true, envMapIntensity: 0.8 }));
+    leafMats.set(tone, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.72, metalness: 0.18, emissive: new THREE.Color(tone).multiplyScalar(0.16), flatShading: true, envMapIntensity: 0.7 }));
   }
   return leafMats.get(tone);
 }
@@ -791,12 +791,12 @@ function addLamp(parent, x, z, hex = 0xffd28a) {
   p.position.set(x, 0.85, z); p.castShadow = true; parent.add(p);
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.14, 8), M.gold);
   cage.position.set(x, 1.72, z); parent.add(cage);
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), glow(hex, 3.0));
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), glow(hex, 1.8));
   b.position.set(x, 1.9, z); parent.add(b);
 }
 
 function scatterProps(key_, def, g) {
-  const tone = PLANET_COLORS[key_];
+  const tone = FOLIAGE[key_];
   // 바위 (인스턴스)
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const rockN = 26;
@@ -836,6 +836,7 @@ function scatterProps(key_, def, g) {
 /* ─────────────────────────────────────────── 시설 */
 const facilityWorld = new Map();
 const PLANET_COLORS = { sun: 0xe2be6c, knights: 0x8fb8e8, art: 0xf0a3c0, spirit: 0xa78bfa };
+const FOLIAGE = { sun: 0x8a7a34, knights: 0x3f6b8a, art: 0x8a5a78, spirit: 0x574a8a };
 
 
 function spotsAround(cx, cz, radius, n = 4, jitter = 0.7) {
@@ -861,7 +862,7 @@ function buildFacilities() {
       if (f.kind === "altar") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 0.55, 64), M.stone)).position.y = 0.28;
         add(new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.32, 64), M.gold)).position.y = 0.7;
-        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 24), glow(0xffe6a8, 2.8)), false);
+        const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.72, 32, 24), glow(0xffe6a8, 1.15)), false);
         orb.position.y = 3.3;
         for (let i = 0; i < 3; i++) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55 + i * 0.46, 0.06, 8, 72), M.gold);
@@ -871,7 +872,7 @@ function buildFacilities() {
           base.add(ring);
         }
         add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 1.9, 12), M.goldDim)).position.y = 1.6;
-        const l = new THREE.PointLight(0xffd27a, 22, 30, 2); l.position.y = 3.6; base.add(l);
+        const l = new THREE.PointLight(0xffd27a, 14, 26, 2); l.position.y = 3.6; base.add(l);
         for (let i = 0; i < 2; i++) {
           const rune = new THREE.Mesh(new THREE.RingGeometry(6.4 + i * 1.7, 6.7 + i * 1.7, 96), new THREE.MeshBasicMaterial({
             color: i ? 0x8fe8c0 : 0xffe0a0, transparent: true, opacity: 0.55 - i * 0.18, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -894,10 +895,10 @@ function buildFacilities() {
       if (f.kind === "fountain") {
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 48, 1, true), M.gold)).position.y = 0.4;
         add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.1, 48), M.stone)).position.y = 0.12;
-        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2fbf8f, 0.85, 0.9));
+        const water = new THREE.Mesh(new THREE.CircleGeometry(2.42, 48), glow(0x2aa87c, 0.5, 0.85));
         water.rotation.x = -Math.PI / 2; water.position.y = 0.62; base.add(water);
         add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.4, 12), M.gold)).position.y = 1.3;
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), glow(0x9ff5cf, 2.8));
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), glow(0x9ff5cf, 1.3));
         star.position.y = 2.5; base.add(star);
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
@@ -908,7 +909,7 @@ function buildFacilities() {
       }
 
       if (f.kind === "garden") {
-        addTree(base, -2.2, -1.4, 1.5); addTree(base, 1.8, 1.3, 1.2); addTree(base, 3.0, -1.8, 1.0);
+        addTree(base, -2.2, -1.4, 1.5, FOLIAGE.sun); addTree(base, 1.8, 1.3, 1.2, FOLIAGE.sun); addTree(base, 3.0, -1.8, 1.0, FOLIAGE.sun);
         add(new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.2, 8, 64), M.goldDim)).rotation.x = Math.PI / 2;
         addLamp(base, -3.4, 2.2);
         const bench = add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.6), M.wood));
@@ -1052,9 +1053,9 @@ function buildFacilities() {
       }
 
       /* 시설 앞 광장 */
-      const plazaR = spotRadius + 1.4;
+      const plazaR = spotRadius + 0.9;
       const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 40), new THREE.MeshStandardMaterial({
-        color: 0x6b6478, roughness: 0.85, metalness: 0.15, envMapIntensity: 0.5,
+        color: 0x574f60, roughness: 0.9, metalness: 0.12, envMapIntensity: 0.45,
       }));
       plaza.rotation.x = -Math.PI / 2;
       plaza.position.y = 0.035;
@@ -1082,7 +1083,7 @@ buildFacilities();
 function buildPaths(pid, def, g) {
   const list = FACILITIES[pid];
   const hub = list.find((f) => f.kind === "altar") || list[0];
-  const pathMat = new THREE.MeshStandardMaterial({ color: 0x7a7288, roughness: 0.9, metalness: 0.1, envMapIntensity: 0.45 });
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0x6a6154, roughness: 0.92, metalness: 0.1, envMapIntensity: 0.4 });
   const edgeMat = M.goldDim;
   for (const f of list) {
     if (f === hub) continue;
@@ -1090,7 +1091,7 @@ function buildPaths(pid, def, g) {
     const len = Math.hypot(dx, dz);
     if (len < 1) continue;
     const ang = Math.atan2(dx, dz);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(2.0, len - 3), pathMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(1.7, len - 3), pathMat);
     road.rotation.x = -Math.PI / 2;
     road.rotation.z = -ang;
     road.position.set(hub.x + dx / 2, 0.04, hub.z + dz / 2);
