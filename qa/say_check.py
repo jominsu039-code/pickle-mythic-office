@@ -125,7 +125,7 @@ def main():
             pg3.wait_for_timeout(500)
             prompt = pg3.text_content("#cPrompt")
             check("연동 탭 프롬프트 문구", "아래 링크를 네 브라우저로 한 번만 열어줘" in (prompt or ""), (prompt or "")[:90])
-            check("연동 탭 say.html 링크", "/say.html?id=raphael&auto=1" in (prompt or ""), (prompt or "")[:140])
+            check("연동 탭 링크는 항상 공개 주소", "https://jominsu039-code.github.io/pickle-mythic-office/say.html?id=raphael&auto=1" in (prompt or ""), (prompt or "")[:140])
             href = pg3.get_attribute("#openSay", "href")
             check("입장 페이지 링크 href", (href or "").endswith("say.html?id=raphael&auto=1"), href)
             pg3.click("#copyPrompt", force=True, timeout=20000)

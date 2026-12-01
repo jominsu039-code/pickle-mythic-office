@@ -57,7 +57,7 @@ def main():
     errs = []
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, headless=True,
-                              args=["--no-sandbox", "--disable-gpu-sandbox", "--disable-dev-shm-usage"])
+                              args=["--no-sandbox", "--disable-gpu-sandbox"])
 
         # 1) 파라미터 없음 → 수동 폼
         c1 = b.new_context(viewport={"width": 430, "height": 860}, device_scale_factor=1)

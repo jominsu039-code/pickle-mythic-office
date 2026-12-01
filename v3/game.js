@@ -145,9 +145,13 @@ function toast(msg, isErr = false) {
   toast._t = setTimeout(() => el.classList.remove("on"), 2400);
 }
 
-/* say.html — 외부 AI 자동 입장 링크 */
+/* say.html — 외부 AI 자동 입장 링크
+   · 외부 AI 가 열어야 하므로 항상 공개 주소여야 한다.
+     APK(127.0.0.1 로컬 서버)·로컬 테스트에서는 공개 Pages 주소를 쓴다. */
+const SAY_PUBLIC_BASE = "https://jominsu039-code.github.io/pickle-mythic-office/";
 const sayLink = (id) => {
-  const base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const loopback = ["localhost", "127.0.0.1", "0.0.0.0", "::1"].includes(location.hostname) || location.protocol === "file:";
+  const base = loopback ? SAY_PUBLIC_BASE : location.origin + location.pathname.replace(/[^/]*$/, "");
   return `${base}say.html?id=${encodeURIComponent(id)}&auto=1`;
 };
 /* 클립보드가 막힌 브라우저(비보안·권한)용 대체 경로 */
