@@ -69,13 +69,27 @@ export function addGoldGrove(buckets, mats, def, opts = {}) {
   const avoid = opts.avoid || [];
   const near = (x, z) => avoid.some(([ax, az, ar]) => Math.hypot(ax - x, az - z) < (ar || 5));
   const count = opts.count ?? 12;
+  const hAt = opts.heightAt || (() => 0);
+  /* 테라스 높이를 반영해 버켓에 옮겨 담는다 */
+  const emit = (tmp, x, z) => {
+    const dy = hAt(x, z);
+    for (const k of Object.keys(tmp)) {
+      if (!buckets[k]) buckets[k] = [];
+      for (const g of tmp[k]) {
+        if (dy) g.translate(0, dy, 0);
+        buckets[k].push(g);
+      }
+    }
+  };
   let placed = 0, guard = 0;
   while (placed < count && guard++ < 400) {
     const a = R() * Math.PI * 2;
     const rr = def.r * (0.36 + R() * 0.50);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (near(x, z)) continue;
-    addGardenTree(buckets, x, z, 0.40 + R() * 0.36, mats, 4100 + placed * 23, "gold");
+    const tmp = {};
+    addGardenTree(tmp, x, z, 0.40 + R() * 0.36, mats, 4100 + placed * 23, "gold");
+    emit(tmp, x, z);
     placed++;
   }
   // 낮은 금빛 생울타리 — 제단을 감싸는 잔잎 덩어리
@@ -89,9 +103,10 @@ export function addGoldGrove(buckets, mats, def, opts = {}) {
     const z = Math.sin(a) * hr * (1 + (R() - 0.5) * 0.05);
     const key = R() < 0.5 ? "leafGold" : "leafGold2";
     if (!buckets[key]) buckets[key] = [];
+    const dy = hAt(x, z);
     for (let k = 0; k < 2; k++) {
       buckets[key].push(put(new THREE.IcosahedronGeometry(0.13 + R() * 0.10, 0),
-        x + (R() - 0.5) * 0.22, 0.14 + R() * 0.14, z + (R() - 0.5) * 0.22, R() * 3, R() * 3, R() * 3, 1.2, 0.8, 1.2));
+        x + (R() - 0.5) * 0.22, 0.14 + dy + R() * 0.14, z + (R() - 0.5) * 0.22, R() * 3, R() * 3, R() * 3, 1.2, 0.8, 1.2));
     }
   }
   // 불씨꽃
@@ -101,7 +116,7 @@ export function addGoldGrove(buckets, mats, def, opts = {}) {
     if (near(x, z)) continue;
     const k = GLOW(R() < 0.5 ? 0xffc46a : 0xffe2a8, 1.5);
     if (!buckets[k]) buckets[k] = [];
-    buckets[k].push(put(new THREE.SphereGeometry(0.07 + R() * 0.05, 6, 5), x, 0.22 + R() * 0.16, z));
+    buckets[k].push(put(new THREE.SphereGeometry(0.07 + R() * 0.05, 6, 5), x, 0.22 + hAt(x, z) + R() * 0.16, z));
   }
 }
 

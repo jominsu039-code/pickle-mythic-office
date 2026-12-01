@@ -14,7 +14,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildArtToy, FIG_SPEC, blobShadowTexture, badgeTexture } from "./figures.js";
-import { makeMaterials, addGardenTree, addRock, addGrassPatch, bakeGroup, rng } from "./env.js";
+import { makeMaterials, addGardenTree, addRock, addGrassPatch, bakeGroup, rng, put, merge } from "./env.js";
 import { buildStructure } from "./structures.js";
 import { addThrone, addGoldGrove, addHangingLanterns, makeOrbitRing } from "./artdeco.js";
 
@@ -41,36 +41,141 @@ const RANKS = {
   4: { label: "4계급 · 정령단", color: "#a78bfa", hex: 0xa78bfa },
 };
 
-/* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표) */
+/* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표)
+   v7 — 섬 반지름·간격을 2~2.4배로 키운 대형 오픈월드 군도.
+   섬마다 다층 테라스(tiers)와 그 단을 잇는 계단/경사로(ramps)를 갖는다. */
 const PLANETS = {
-  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x6b5326, pos: new THREE.Vector3(0, 0, 0),        r: 20 },
-  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x27324d, pos: new THREE.Vector3(-48, 3.2, -13), r: 14.5 },
-  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x452b4c, pos: new THREE.Vector3(46, 4.0, -12),  r: 13 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2d2752, pos: new THREE.Vector3(2, 18, -72),      r: 16 },
+  sun: {
+    name: "창조자 행성", color: 0xe2be6c, ground: 0x6b5326, pos: new THREE.Vector3(0, 0, 0), r: 46,
+    tiers: [{ r: 15.0, y: 4.4 }, { r: 25.0, y: 2.9 }, { r: 36.0, y: 1.4 }, { r: 46.0, y: 0 }],
+    ramps: [0.45, 2.05, 3.62, 5.15],
+  },
+  knights: {
+    name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x27324d, pos: new THREE.Vector3(-108, 7, -30), r: 34,
+    tiers: [{ r: 9.0, y: 2.0 }, { r: 22.0, y: 1.0 }, { r: 34.0, y: 0 }],
+    ramps: [0.95, 2.70, 4.45],
+  },
+  art: {
+    name: "조형술사 행성", color: 0xf0a3c0, ground: 0x452b4c, pos: new THREE.Vector3(102, 9, -28), r: 30,
+    tiers: [{ r: 14.0, y: 1.8 }, { r: 22.0, y: 0.9 }, { r: 30.0, y: 0 }],
+    ramps: [0.60, 3.30],
+  },
+  spirit: {
+    name: "정령단 행성", color: 0xa78bfa, ground: 0x2d2752, pos: new THREE.Vector3(4, 42, -162), r: 38,
+    tiers: [{ r: 13.0, y: 2.6 }, { r: 26.0, y: 1.2 }, { r: 38.0, y: 0 }],
+    ramps: [0.25, 1.95, 3.90, 5.45],
+  },
 };
 
 const FACILITIES = {
   sun: [
-    { id: "altar", name: "성좌 회의 제단", kind: "altar", x: 0, z: 0 },
-    { id: "fountain", name: "별빛 분수대", kind: "fountain", x: -12.5, z: 8 },
-    { id: "garden", name: "빛의 정원", kind: "garden", x: 12, z: 7.5 },
+    { id: "altar", name: "성좌 회의 제단", kind: "altar", x: 0, z: 0, scale: 1.55 },
+    { id: "plaza", name: "창조자 대광장", kind: "plaza", x: 0, z: 25 },
+    { id: "fountain", name: "별빛 분수대", kind: "fountain", x: -29, z: 4, scale: 1.55 },
+    { id: "garden", name: "빛의 정원", kind: "garden", x: 28, z: 6, scale: 1.5 },
+    { id: "cascade", name: "수정 폭포 광장", kind: "cascade", x: 24, z: -22 },
   ],
   knights: [
-    { id: "cafe", name: "별빛 테라스 카페", kind: "cafe", x: 6, z: -2 },
-    { id: "pavilion", name: "달빛 누각", kind: "pavilion", x: -7, z: -4.5 },
-    { id: "pool", name: "별못", kind: "pool", x: -9.5, z: 7 },
+    { id: "cafe", name: "별빛 테라스 카페", kind: "cafe", x: 14, z: -6, scale: 1.5 },
+    { id: "pavilion", name: "달빛 누각", kind: "pavilion", x: -16, z: -6, scale: 1.6 },
+    { id: "pool", name: "별못", kind: "pool", x: -9, z: 18, scale: 1.5 },
+    { id: "forge", name: "아티팩트 대장간", kind: "forge", x: 16, z: 15 },
   ],
   art: [
-    { id: "atelier", name: "크리스탈 아틀리에", kind: "atelier", x: 2, z: 0 },
-    { id: "crystal", name: "수정 정원", kind: "crystal", x: 8, z: -5.5 },
+    { id: "atelier", name: "크리스탈 아틀리에", kind: "atelier", x: 0, z: 0, scale: 1.5 },
+    { id: "library", name: "대도서관 아카이브", kind: "library", x: 16, z: -10 },
+    { id: "crystal", name: "수정 정원", kind: "crystal", x: 12, z: 12, scale: 1.5 },
   ],
   spirit: [
-    { id: "deck", name: "천문대 데크", kind: "deck", x: -7, z: -7 },
-    { id: "fire", name: "모닥불", kind: "fire", x: 5, z: 4.5 },
-    { id: "rune", name: "성좌 룬", kind: "rune", x: 9.5, z: -3 },
-    { id: "rail", name: "별빛 난간", kind: "rail", x: -11, z: 4 },
+    { id: "orrery", name: "회전 혼천의 천문대", kind: "orrery", x: 0, z: -4 },
+    { id: "fire", name: "모닥불 카페테리아", kind: "fire", x: 16, z: 10, scale: 1.7 },
+    { id: "rune", name: "성좌 룬", kind: "rune", x: 14, z: -14, scale: 1.6 },
+    { id: "rail", name: "별빛 난간", kind: "rail", x: -16, z: 12, scale: 1.6 },
   ],
 };
+
+/* ─────────────────────────────────────────── 다층 테라스 지형
+   · tiers 는 바깥→안쪽 순서로 r 이 작아지며 y 가 높아진다
+   · ramps 각도 부근에서만 단 경계를 부드럽게 이어(계단/경사로),
+     그 밖의 경계는 벽으로 막아 걸어 올라가지 못하게 한다. */
+const TAU = Math.PI * 2;
+const RAMP_HALF = 0.085;   // 경사로 각폭(라디안)
+const RAMP_BAND = 3.0;     // 경사로가 단 경계를 잇는 폭(반지름 방향)
+function angDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= TAU;
+  while (d < -Math.PI) d += TAU;
+  return d;
+}
+function tierAt(def, d) {
+  for (const t of def.tiers) if (d <= t.r) return t.y;
+  return 0;
+}
+function terrainH(def, d, ang) {
+  let y = tierAt(def, d);
+  for (const ra of def.ramps || []) {
+    if (Math.abs(angDiff(ang, ra)) > RAMP_HALF) continue;
+    for (let k = 0; k < def.tiers.length - 1; k++) {
+      const inner = def.tiers[k], outer = def.tiers[k + 1];
+      const edge = inner.r;
+      if (d > edge - RAMP_BAND && d < edge + RAMP_BAND) {
+        const t = (d - (edge - RAMP_BAND)) / (2 * RAMP_BAND);
+        return inner.y + (outer.y - inner.y) * (t * t * (3 - 2 * t));
+      }
+    }
+    return y;
+  }
+  return y;
+}
+const terrainAt = (def, lx, lz) => terrainH(def, Math.hypot(lx, lz), Math.atan2(lz, lx));
+
+/* 테라스 단과 계단을 실제 지오메트리로 올린다 (정적 → bakePlanets 가 병합) */
+const TERRACE_MAT = { m: null };
+function terraceMat() {
+  if (TERRACE_MAT.m) return TERRACE_MAT.m;
+  const map = MATS.stone.map.clone();
+  map.needsUpdate = true;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(9, 9);
+  const nm = MATS.stone.normalMap ? MATS.stone.normalMap.clone() : null;
+  if (nm) { nm.needsUpdate = true; nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.repeat.set(9, 9); }
+  TERRACE_MAT.m = new THREE.MeshPhysicalMaterial({
+    map, normalMap: nm, normalScale: new THREE.Vector2(0.8, 0.8),
+    color: 0xf2cf92, roughness: 0.82, metalness: 0.0,
+    specularIntensity: 0.22, envMapIntensity: 0.20,
+    emissive: 0x7a5218, emissiveIntensity: 1.05,
+  });
+  TERRACE_MAT.m.name = "terrace";
+  return TERRACE_MAT.m;
+}
+function buildTerraces(def, g) {
+  const B = {};
+  const push = (k, geo) => (B[k] = B[k] || []).push(geo);
+  for (let i = 0; i < def.tiers.length - 1; i++) {
+    const t = def.tiers[i];
+    push("terrace", put(new THREE.CylinderGeometry(t.r, t.r + 0.60, t.y, 96, 1), 0, t.y / 2, 0));
+    push("gold", put(new THREE.TorusGeometry(t.r, 0.055, 4, 96), 0, t.y + 0.01, 0, Math.PI / 2));
+    push("brass", put(new THREE.TorusGeometry(t.r + 0.34, 0.035, 4, 96), 0, t.y * 0.55, 0, Math.PI / 2));
+  }
+  /* 계단 — 경사로 각도마다 단 경계를 잇는 계단 7단 + 금빛 난간 */
+  for (const ang of def.ramps || []) {
+    const dx = Math.cos(ang), dz = Math.sin(ang);
+    for (let i = 0; i < def.tiers.length - 1; i++) {
+      const inner = def.tiers[i], outer = def.tiers[i + 1];
+      const edge = inner.r;
+      const N = 7;
+      for (let s = 0; s < N; s++) {
+        const rc = edge + RAMP_BAND - 2 * RAMP_BAND * ((s + 0.5) / N);
+        const y = terrainH(def, rc, ang);
+        const w = 2 * RAMP_HALF * 1.18 * rc;
+        const depth = (2 * RAMP_BAND / N) * 1.10;
+        push("terrace", put(new THREE.BoxGeometry(w, 0.42, depth), dx * rc, y - 0.21, dz * rc, 0, -ang, 0));
+        push("gold", put(new THREE.BoxGeometry(w * 0.98, 0.05, 0.16), dx * rc, y + 0.01, dz * (rc - depth * 0.5), 0, -ang, 0));
+      }
+    }
+  }
+  bakeGroup(g, B, { ...MATS, terrace: terraceMat() }, true);
+}
 
 const AGENTS = [
   { id: "raphael", name: "라파엘", owner: "조민수", role: "수석 아키텍트", rank: 1, group: "core", fig: "raphael", planet: "sun", status: "working" },
@@ -100,7 +205,7 @@ const FILTERS = [
 
 const S = {
   msgs: [], states: {}, focus: {}, selected: null, chatOn: true, talk: null,
-  online: true, busy: false, lastSync: 0, filter: "all", near: null,
+  online: true, busy: false, lastSync: 0, filter: "all", near: null, sprint: false,
 };
 
 /* ─────────────────────────────────────────── 작은 도구 */
@@ -264,7 +369,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x0a0a1e, 0.0019);
+scene.fog = new THREE.FogExp2(0x0a0a1e, 0.00105);
 
 /* 카메라 · 후처리 · 조명 */
 function camDefaults() {
@@ -274,21 +379,23 @@ function camDefaults() {
   // 가로로 눕힌 폰(예: 844×390)은 세로가 짧으니 같은 인물 크기를 유지하면서
   // 좌우를 넓게 보여 주도록 시야각·높이·거리를 따로 잡는다.
   const flat = a > 1.5 && innerHeight < 560;
-  if (flat) return { fov: 46, pitch: 0.36, dist: 26 };
+  if (flat) return { fov: 48, pitch: 0.40, dist: 34 };
   return {
-    fov: portrait ? 54 : a < 1.3 ? 50 : wide ? 38 : 44,
-    pitch: portrait ? 0.38 : wide ? 0.33 : 0.36,
-    dist: portrait ? 30 : wide ? 29 : 29,
+    fov: portrait ? 55 : a < 1.3 ? 51 : wide ? 40 : 45,
+    pitch: portrait ? 0.42 : wide ? 0.36 : 0.40,
+    dist: portrait ? 42 : wide ? 42 : 43,
   };
 }
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 1200);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 4200);
 function fitFov() {
   const d = camDefaults();
   camera.fov = d.fov;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  camBaseFov = d.fov;
   return d;
 }
+let camBaseFov = 48;
 fitFov();
 
 const composer = new EffectComposer(renderer);
@@ -335,7 +442,7 @@ const streakList = [];
   const domeMat = new THREE.MeshBasicMaterial({
     color: 0xffffff, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(760, 48, 26), domeMat);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 26), domeMat);
   dome.frustumCulled = false;
   scene.add(dome);
 
@@ -366,9 +473,9 @@ const streakList = [];
 /* 다층 별 (반짝임 셰이더) */
 (function stars() {
   const layers = [
-    { n: 1400, size: 2.2, radius: [420, 520], color: 0xffffff, op: 0.85 },
-    { n: 900, size: 3.6, radius: [380, 500], color: 0xbfd4ff, op: 0.9 },
-    { n: 380, size: 5.4, radius: [340, 480], color: 0xffe6b8, op: 1.0 },
+    { n: 1400, size: 2.6, radius: [1500, 1850], color: 0xffffff, op: 0.85 },
+    { n: 900, size: 4.2, radius: [1350, 1750], color: 0xbfd4ff, op: 0.9 },
+    { n: 380, size: 6.4, radius: [1200, 1650], color: 0xffe6b8, op: 1.0 },
   ];
   const vert = `
     attribute float aPhase;
@@ -451,11 +558,11 @@ let celestial = null;
   };
 
   const bodies = [
-    { pos: [-320, 150, -520], r: 58, spin: 0.02, tex: makeBanded([120, 90, 60], [210, 180, 130], [80, 60, 40]), ring: 2.1, tilt: 0.42, glowCol: 0xe8c48a },
-    { pos: [340, 210, -560], r: 40, spin: -0.016, tex: makeBanded([40, 70, 130], [90, 150, 200], [30, 50, 90]), ring: 1.8, tilt: -0.3, glowCol: 0x9fd7ff },
-    { pos: [120, 300, -680], r: 74, spin: 0.01, tex: makeBanded([90, 40, 90], [170, 90, 150], [60, 30, 70]), ring: 0, glowCol: 0xc9a0ff },
-    { pos: [-520, 60, -360], r: 26, spin: 0.03, tex: makeBanded([130, 70, 40], [220, 130, 90], [90, 40, 30]), ring: 0, glowCol: 0xffb27a },
-    { pos: [560, 80, -420], r: 20, spin: -0.03, tex: makeBanded([40, 90, 90], [110, 180, 170], [30, 70, 70]), ring: 0, glowCol: 0x8fe8d0 },
+    { pos: [-860, 380, -1320], r: 92, spin: 0.02, tex: makeBanded([120, 90, 60], [210, 180, 130], [80, 60, 40]), ring: 2.1, tilt: 0.42, glowCol: 0xe8c48a },
+    { pos: [900, 520, -1420], r: 64, spin: -0.016, tex: makeBanded([40, 70, 130], [90, 150, 200], [30, 50, 90]), ring: 1.8, tilt: -0.3, glowCol: 0x9fd7ff },
+    { pos: [320, 760, -1720], r: 118, spin: 0.01, tex: makeBanded([90, 40, 90], [170, 90, 150], [60, 30, 70]), ring: 0, glowCol: 0xc9a0ff },
+    { pos: [-1380, 150, -920], r: 42, spin: 0.03, tex: makeBanded([130, 70, 40], [220, 130, 90], [90, 40, 30]), ring: 0, glowCol: 0xffb27a },
+    { pos: [1480, 210, -1080], r: 32, spin: -0.03, tex: makeBanded([40, 90, 90], [110, 180, 170], [30, 70, 70]), ring: 0, glowCol: 0x8fe8d0 },
   ];
   for (const b of bodies) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(b.r, 32, 24),
@@ -485,12 +592,12 @@ let celestial = null;
 
   /* 초승달 */
   const moonG = new THREE.Group();
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(34, 32, 24), new THREE.MeshStandardMaterial({ color: 0xfff0cf, emissive: 0xffe6b0, emissiveIntensity: 0.55, roughness: 0.9, fog: false }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(58, 32, 24), new THREE.MeshStandardMaterial({ color: 0xfff0cf, emissive: 0xffe6b0, emissiveIntensity: 0.55, roughness: 0.9, fog: false }));
   moonG.add(moon);
-  const eclipse = new THREE.Mesh(new THREE.SphereGeometry(34, 32, 24), new THREE.MeshBasicMaterial({ color: 0x070a14, fog: false }));
-  eclipse.position.set(14, 6, 16);
+  const eclipse = new THREE.Mesh(new THREE.SphereGeometry(58, 32, 24), new THREE.MeshBasicMaterial({ color: 0x070a14, fog: false }));
+  eclipse.position.set(24, 10, 27);
   moonG.add(eclipse);
-  moonG.position.set(-150, 250, -600);
+  moonG.position.set(-420, 640, -1600);
   group.add(moonG);
 
   scene.add(group);
@@ -529,12 +636,12 @@ function updateSpace(dt, t) {
     if (ph < s.dur) {
       if (cyc !== s.lastCycle) {
         s.lastCycle = cyc;
-        const a = rand(0, Math.PI * 2), r = 260 + Math.random() * 140;
+        const a = rand(0, Math.PI * 2), r = 780 + Math.random() * 420;
         s.from.set(Math.cos(a) * r, 60 + Math.random() * 160, -Math.abs(Math.sin(a)) * r - 80);
         s.dir.set(rand(-1, 1), rand(-0.65, -0.2), rand(-0.4, 0.4)).normalize();
       }
       const k = ph / s.dur;
-      const p0 = s.from, p1 = s.from.clone().addScaledVector(s.dir, 170);
+      const p0 = s.from, p1 = s.from.clone().addScaledVector(s.dir, 520);
       const a1 = p0.clone().lerp(p1, k);
       const a0 = p0.clone().lerp(p1, Math.max(0, k - 0.16));
       const arr = s.line.geometry.attributes.position.array;
@@ -550,15 +657,15 @@ function updateSpace(dt, t) {
 
 /* 부유하는 별가루 */
 (function dust() {
-  const N = 460, pos = new Float32Array(N * 3);
+  const N = 1400, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
-    pos[i * 3] = rand(-150, 150);
-    pos[i * 3 + 1] = rand(-24, 76);
-    pos[i * 3 + 2] = rand(-170, 70);
+    pos[i * 3] = rand(-420, 420);
+    pos[i * 3 + 1] = rand(-60, 200);
+    pos[i * 3 + 2] = rand(-480, 220);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.PointsMaterial({ color: 0xffe6b0, size: 0.42, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.PointsMaterial({ color: 0xffe6b0, size: 0.95, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
   scene.add(new THREE.Points(g, m));
 })();
 
@@ -749,58 +856,77 @@ function buildPlanet(key_, def) {
   return g;
 }
 for (const [k, d] of Object.entries(PLANETS)) buildPlanet(k, d);
+/* 테라스 단·계단 — 섬마다 지형을 층층이 올린다 */
+for (const [k, d] of Object.entries(PLANETS)) buildTerraces(d, planetObjs.get(k));
+MATS.terrace = terraceMat();
 
 /* ─────────────────────────────────────────── 소품 (나무·바위·풀) */
 function addTree(parent, x, z, s = 1, tone = 0xe2be6c, seed = 1, kind = "round") {
   return addGardenTree(parent, x, z, s, MATS, seed, kind);
 }
 
-function addLamp(parent, x, z, hex = 0xffd28a) {
+function addLamp(parent, x, z, hex = 0xffd28a, y0 = 0) {
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 1.7, 6), M.goldDim);
-  p.position.set(x, 0.85, z); p.castShadow = true; parent.add(p);
+  p.position.set(x, y0 + 0.85, z); p.castShadow = true; parent.add(p);
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.12, 8), M.gold);
-  cage.position.set(x, 1.72, z); parent.add(cage);
+  cage.position.set(x, y0 + 1.72, z); parent.add(cage);
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), glow(hex, 1.0));
-  b.position.set(x, 1.88, z); parent.add(b);
+  b.position.set(x, y0 + 1.88, z); parent.add(b);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 8), M.gold);
-  cap.position.set(x, 2.06, z); parent.add(cap);
+  cap.position.set(x, y0 + 2.06, z); parent.add(cap);
 }
 
 function scatterProps(key_, def, g) {
   const R = rng(1000 + def.r);
   const buckets = {};
-  const nearFacility = (x, z) => FACILITIES[key_].some((f) => Math.hypot(f.x - x, f.z - z) < 6.2);
-  /* 나무 — 시설을 피해 군락으로 */
+  const nearFacility = (x, z) => FACILITIES[key_].some((f) => Math.hypot(f.x - x, f.z - z) < 6.2 * (f.scale || 1));
+  /* 나무 — 시설을 피해 군락으로. 테라스 위에도 높이를 맞춰 세운다 */
+  const emitShift = (tmp, x, z) => {
+    const dy = terrainAt(def, x, z);
+    for (const k of Object.keys(tmp)) {
+      if (!buckets[k]) buckets[k] = [];
+      for (const g of tmp[k]) { if (dy) g.translate(0, dy, 0); buckets[k].push(g); }
+    }
+  };
   let placed = 0, guard = 0;
-  while (placed < (key_ === "sun" ? 9 : 7) && guard++ < 200) {
+  while (placed < (key_ === "sun" ? 34 : 24) && guard++ < 700) {
     const a = R() * Math.PI * 2;
-    const rr = def.r * (0.42 + R() * 0.48);
+    const rr = def.r * (0.26 + R() * 0.62);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (nearFacility(x, z)) continue;
+    /* 계단·단 경계 바로 위는 비운다 */
+    if (Math.abs(terrainAt(def, x, z) - terrainAt(def, x + 1.2, z + 1.2)) > 0.6) continue;
     const kind = key_ === "sun" ? "gold" : key_ === "art" ? (R() > 0.45 ? "blossom" : "round") : key_ === "spirit" ? (R() > 0.6 ? "pine" : "round") : (R() > 0.35 ? "gold" : "pine");
-    addGardenTree(buckets, x, z, 0.42 + R() * 0.34, MATS, 2000 + placed * 17 + def.r, kind);
+    const tmp = {};
+    addGardenTree(tmp, x, z, 0.50 + R() * 0.40, MATS, 2000 + placed * 17 + def.r, kind);
+    emitShift(tmp, x, z);
     placed++;
   }
   /* 바위 */
-  for (let i = 0; i < 14; i++) {
-    const a = R() * Math.PI * 2, rr = def.r * (0.30 + R() * 0.62);
+  for (let i = 0; i < 30; i++) {
+    const a = R() * Math.PI * 2, rr = def.r * (0.20 + R() * 0.74);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (nearFacility(x, z)) continue;
-    addRock(buckets, x, z, 0.35 + R() * 0.55, MATS, 500 + i * 7 + def.r);
+    const tmp = {};
+    addRock(tmp, x, z, 0.40 + R() * 0.70, MATS, 500 + i * 7 + def.r);
+    emitShift(tmp, x, z);
   }
   /* 이끼 · 꽃 패치 */
-  for (let i = 0; i < 16; i++) {
-    const a = R() * Math.PI * 2, rr = def.r * (0.2 + R() * 0.66);
+  for (let i = 0; i < 34; i++) {
+    const a = R() * Math.PI * 2, rr = def.r * (0.14 + R() * 0.78);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (nearFacility(x, z)) continue;
-    addGrassPatch(buckets, x, z, 0.7 + R() * 1.5, MATS, 800 + i * 13 + def.r);
+    const tmp = {};
+    addGrassPatch(tmp, x, z, 0.9 + R() * 1.9, MATS, 800 + i * 13 + def.r);
+    emitShift(tmp, x, z);
   }
   bakeGroup(g, buckets, MATS, true);
 
-  /* 길가 등불 */
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.4;
-    addLamp(g, Math.cos(a) * def.r * 0.55, Math.sin(a) * def.r * 0.55, PLANET_COLORS[key_]);
+  /* 길가 등불 — 바깥 링을 따라 */
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.4;
+    const r0 = def.r * 0.80;
+    addLamp(g, Math.cos(a) * r0, Math.sin(a) * r0, PLANET_COLORS[key_], terrainAt(def, Math.cos(a) * r0, Math.sin(a) * r0));
   }
 }
 
@@ -824,30 +950,43 @@ function buildFacilities() {
     const planet = PLANETS[pid], group = planetObjs.get(pid);
     for (const f of list) {
       const base = new THREE.Group();
-      base.position.set(f.x, 0, f.z);
+      const fy = terrainAt(planet, f.x, f.z);
+      const sc = f.scale ?? 1;
+      base.position.set(f.x, fy, f.z);
+      base.scale.setScalar(sc);
       group.add(base);
-      const spotRadius = buildStructure(f.kind, base, MATS);
+      const spotRadius = buildStructure(f.kind, base, MATS) * sc;
 
       /* 시설 앞 광장 — 판석 */
-      const plazaR = Math.min(spotRadius * 0.86, 5.4);
-      const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 44), MATS.stone);
+      const plazaR = Math.min(spotRadius * 0.86, 5.4 * sc);
+      const plaza = new THREE.Mesh(new THREE.CircleGeometry(plazaR, 48), MATS.stone);
       plaza.rotation.x = -Math.PI / 2;
-      plaza.position.y = 0.045;
+      plaza.position.y = 0.02 / sc + 0.02;
       plaza.receiveShadow = true;
       base.add(plaza);
-      const plazaEdge = new THREE.Mesh(new THREE.RingGeometry(plazaR - 0.20, plazaR, 48), M.goldDim);
+      const plazaEdge = new THREE.Mesh(new THREE.RingGeometry(plazaR - 0.20 * sc, plazaR, 52), M.goldDim);
       plazaEdge.rotation.x = -Math.PI / 2;
-      plazaEdge.position.y = 0.055;
+      plazaEdge.position.y = 0.03 / sc + 0.03;
       base.add(plazaEdge);
 
-      const worldPos = new THREE.Vector3(planet.pos.x + f.x, planet.pos.y, planet.pos.z + f.z);
-      // 제단은 지름 4.3의 원형 단이라 그 위(안)에 서면 피규어가 단에 파묻힌다.
-      // 제단만은 단 바깥 링에 자리를 잡아 바닥(판석) 위에 서게 한다.
-      const spotR = f.kind === "altar" ? Math.max(5.6, Math.min(spotRadius - 1.2, 6.4)) : Math.min(spotRadius - 1.2, 4.2);
-      const spotJitter = f.kind === "altar" ? 0.5 : 0.8;
+      const worldPos = new THREE.Vector3(planet.pos.x + f.x, planet.pos.y + fy, planet.pos.z + f.z);
+      const spotR = spotRadius + (f.kind === "altar" ? 1.2 : 1.7) * sc;
+      const spotJitter = 0.8 * sc;
+      /* 자리가 테라스 단을 벗어나면 시설 쪽으로 당겨 같은 높이에 세운다 */
+      const spotVec = (x, z) => {
+        let sx = x, sz = z;
+        for (let i = 0; i < 8; i++) {
+          if (Math.abs(terrainAt(planet, sx, sz) - fy) < 0.22) break;
+          sx = sx * 0.88 + f.x * 0.12;
+          sz = sz * 0.88 + f.z * 0.12;
+        }
+        return new THREE.Vector3(planet.pos.x + sx, planet.pos.y + terrainAt(planet, sx, sz), planet.pos.z + sz);
+      };
       facilityWorld.set(`${pid}:${f.id}`, {
         pos: worldPos,
-        spots: spotsAround(f.x, f.z, spotR, 4, spotJitter).map(([x, z]) => new THREE.Vector3(planet.pos.x + x, planet.pos.y, planet.pos.z + z)),
+        name: f.name,
+        ground: planet.pos.y + fy,
+        spots: spotsAround(f.x, f.z, spotR, 6, spotJitter).map(([x, z]) => spotVec(x, z)),
         obj: base,
       });
     }
@@ -859,35 +998,55 @@ buildFacilities();
 
 /* ─────────────────────────────────────────── 성소 섬 꾸밈 (레퍼런스 아트) */
 const SPINNERS = [];
+const shiftBuckets = (b, dy) => {
+  if (!dy) return b;
+  for (const k of Object.keys(b)) for (const g of b[k]) g.translate(0, dy, 0);
+  return b;
+};
+const mergeBuckets = (dst, src) => {
+  for (const k of Object.keys(src)) {
+    if (!dst[k]) dst[k] = [];
+    for (const g of src[k]) dst[k].push(g);
+  }
+  return dst;
+};
 function decorateIslands() {
   /* 중앙 섬 — 뒤편 황금 왕좌 + 금빛 정원 + 섬 아래 등불 */
   const sun = PLANETS.sun, sunG = planetObjs.get("sun");
   const b = {};
-  const avoid = FACILITIES.sun.map((f) => [f.x, f.z, f.kind === "altar" ? 8.6 : 4.8]);
-  avoid.push([0, -10.8, 4.4]);
-  addThrone(b, MATS, 0, -10.8, 0);
-  addGoldGrove(b, MATS, sun, { seed: 913, count: 15, avoid, hedgeR: 8.6, hedgeN: 32, hedgeGap: 0.24 });
-  addHangingLanterns(b, MATS, sun, { seed: 512, n: 14 });
+  const avoid = FACILITIES.sun.map((f) => [f.x, f.z, (f.kind === "altar" ? 8.6 : 4.8) * (f.scale ?? 1)]);
+  const thronePos = [0, -33];
+  avoid.push([thronePos[0], thronePos[1], 6.5]);
+  /* 왕좌는 테라스 위(y=terrainH)에 앉힌다 — 버킷을 임시로 모아 높이만큼 올린다 */
+  const tb = {};
+  addThrone(tb, MATS, thronePos[0], thronePos[1], Math.PI);
+  shiftBuckets(tb, terrainAt(sun, thronePos[0], thronePos[1]));
+  mergeBuckets(b, tb);
+  addGoldGrove(b, MATS, sun, {
+    seed: 913, count: 26, avoid, hedgeR: 11.6, hedgeN: 40, hedgeGap: 0.24,
+    heightAt: (x, z) => terrainAt(sun, x, z),
+  });
+  addHangingLanterns(b, MATS, sun, { seed: 512, n: 22 });
   bakeGroup(sunG, b, MATS, true);
 
   /* 좌·우·위 섬 — 등불 + (기사단 섬은 금빛 정원 일부) */
   for (const k of ["knights", "art", "spirit"]) {
     const def = PLANETS[k], g = planetObjs.get(k), bb = {};
-    const av = FACILITIES[k].map((f) => [f.x, f.z, 4.8]);
-    if (k === "knights") addGoldGrove(bb, MATS, def, { seed: 311, count: 7, avoid: av, hedgeR: def.r * 0.52, hedgeN: 16, hedgeGap: 0.32 });
-    addHangingLanterns(bb, MATS, def, { seed: 700 + def.r, n: 10 });
+    const av = FACILITIES[k].map((f) => [f.x, f.z, 4.8 * (f.scale ?? 1)]);
+    if (k === "knights") addGoldGrove(bb, MATS, def, { seed: 311, count: 12, avoid: av, hedgeR: def.r * 0.52, hedgeN: 22, hedgeGap: 0.32, heightAt: (x, z) => terrainAt(def, x, z) });
+    addHangingLanterns(bb, MATS, def, { seed: 700 + def.r, n: 14 });
     bakeGroup(g, bb, MATS, true);
   }
 
   /* 외곽 황금 궤도 링 — 섬을 크게 감싸며 돈다 */
   for (const [k, def] of Object.entries(PLANETS)) {
     const ring = makeOrbitRing(def, MATS, {
-      scale: k === "sun" ? 1.26 : 1.20,
+      scale: k === "sun" ? 1.22 : 1.16,
       tilt: k === "sun" ? 0.05 : 0.10,
-      y: -0.8,
-      spin: k === "sun" ? 0.032 : 0.05,
-      beads: k === "sun" ? 34 : 22,
-      halo: k === "sun" ? 0.18 : 0.14,
+      y: -1.2,
+      spin: k === "sun" ? 0.022 : 0.035,
+      beads: k === "sun" ? 46 : 28,
+      halo: k === "sun" ? 0.16 : 0.12,
     });
     planetObjs.get(k).add(ring);
     SPINNERS.push(ring);
@@ -895,28 +1054,29 @@ function decorateIslands() {
 }
 decorateIslands();
 
-/* 시설을 잇는 판석 길 */
+/* 시설로 이어지는 판석 진입로 (제단 광장 → 섬 안쪽) */
 function buildPaths(pid, def, g) {
   const list = FACILITIES[pid];
-  const hub = list.find((f) => f.kind === "altar") || list[0];
   const edgeMat = M.goldDim;
   for (const f of list) {
-    if (f === hub) continue;
-    const dx = f.x - hub.x, dz = f.z - hub.z;
-    const len = Math.hypot(dx, dz);
-    if (len < 1) return;
-    const ang = Math.atan2(dx, dz);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(1.5, len - 6.4), MATS.stone);
+    const d = Math.hypot(f.x, f.z);
+    if (d < 1.5) continue;
+    const dirx = f.x / d, dirz = f.z / d;
+    const len = 9 * (f.scale ?? 1);
+    const midD = d;
+    const ang = Math.atan2(dirx, dirz);
+    const y = terrainAt(def, dirx * midD, dirz * midD) + 0.035;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(2.6, len), MATS.stone);
     road.rotation.x = -Math.PI / 2;
     road.rotation.z = -ang;
-    road.position.set(hub.x + dx / 2, 0.04, hub.z + dz / 2);
+    road.position.set(dirx * midD, y, dirz * midD);
     road.receiveShadow = true;
     g.add(road);
     for (const side of [-1, 1]) {
-      const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.11, len - 6.4), edgeMat);
+      const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.12, len), edgeMat);
       edge.rotation.x = -Math.PI / 2;
       edge.rotation.z = -ang;
-      edge.position.set(hub.x + dx / 2 + Math.cos(ang) * side * 0.92, 0.055, hub.z + dz / 2 - Math.sin(ang) * side * 0.92);
+      edge.position.set(dirx * midD + Math.cos(ang) * side * 1.42, y + 0.012, dirz * midD - Math.sin(ang) * side * 1.42);
       g.add(edge);
     }
   }
@@ -978,9 +1138,9 @@ const bridgeWalkMat = (() => {
   const m = new THREE.MeshPhysicalMaterial({
     map: MATS.stone.map, normalMap: MATS.stone.normalMap, roughnessMap: MATS.stone.roughnessMap,
     normalScale: new THREE.Vector2(0.9, 0.9),
-    color: 0xc9a266, roughness: 0.90, metalness: 0.0,
-    specularIntensity: 0.18, envMapIntensity: 0.14,
-    emissive: new THREE.Color(0x2a1a06), emissiveIntensity: 0.45,
+    color: 0xf0c884, roughness: 0.82, metalness: 0.0,
+    specularIntensity: 0.20, envMapIntensity: 0.16,
+    emissive: 0x8a5e1e, emissiveIntensity: 1.15,
     side: THREE.DoubleSide,
   });
   return m;
@@ -1020,15 +1180,25 @@ function makeBridge(pa, pb, lift) {
   const a = PLANETS[pa], b = PLANETS[pb];
   const A = a.pos.clone(), B = b.pos.clone();
   const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize();
-  const start = new THREE.Vector3(A.x + dir.x * a.r * 0.90, a.pos.y + 0.30, A.z + dir.z * a.r * 0.90);
-  const end = new THREE.Vector3(B.x - dir.x * b.r * 0.90, b.pos.y + 0.30, B.z - dir.z * b.r * 0.90);
-  const m1 = start.clone().lerp(end, 0.34); m1.y += lift;
-  const m2 = start.clone().lerp(end, 0.68); m2.y += lift * 0.90;
-  const curve = new THREE.CatmullRomCurve3([start, m1, m2, end], false, "catmullrom", 0.40);
-  const W = 1.75;
+  const start = new THREE.Vector3(A.x + dir.x * a.r * 0.93, a.pos.y + 0.28, A.z + dir.z * a.r * 0.93);
+  const end = new THREE.Vector3(B.x - dir.x * b.r * 0.93, b.pos.y + 0.28, B.z - dir.z * b.r * 0.93);
+  const span = start.distanceTo(end);
+  const arches = Math.max(1, Math.round(span / 62));
+  const lift2 = lift * (0.80 + span / 190);
+  const W = 2.7;
+  /* 여러 마디 아치 — 마디마다 볼록하게 솟는다 */
+  const ctrl = [];
+  const NC = arches * 3;
+  for (let i = 0; i <= NC; i++) {
+    const t = i / NC;
+    const p = start.clone().lerp(end, t);
+    p.y += lift2 * (0.55 * Math.sin(Math.PI * t) + 0.45 * Math.abs(Math.sin(Math.PI * t * arches)));
+    ctrl.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(ctrl, false, "catmullrom", 0.35);
 
   /* 다리 바닥 */
-  bridgeParts.deck.push(ribbonGeo(curve, W, 72));
+  bridgeParts.deck.push(ribbonGeo(curve, W, 120));
 
   /* 난간 · 기둥 · 등롱 · 별빛 줄 — 금빛 하나로 병합 */
   const goldGeos = [], glowGeos = [], brassGeos = [];
@@ -1070,16 +1240,33 @@ function makeBridge(pa, pb, lift) {
   }
   /* 별빛 줄 — 다리 위로 흐르는 별자리 실 */
   const starPts = [];
-  for (let i = 0; i <= 30; i++) {
-    const p = curve.getPoint(i / 30);
-    starPts.push(new THREE.Vector3(p.x, p.y + 2.55 + Math.sin((i / 30) * Math.PI) * 0.55, p.z));
+  for (let i = 0; i <= 40; i++) {
+    const p = curve.getPoint(i / 40);
+    starPts.push(new THREE.Vector3(p.x, p.y + 3.1 + Math.sin((i / 40) * Math.PI) * 0.65, p.z));
   }
   for (let i = 0; i < starPts.length - 1; i += 2) {
     bridgeParts.star.push(starPts[i], starPts[i + 1]);
   }
-  for (let i = 1; i < 12; i++) {
+  for (let i = 1; i < 16; i++) {
     const p = starPts[i * 2] || starPts[i];
-    glowGeos.push(new THREE.SphereGeometry(0.085, 6, 4).translate(p.x, p.y, p.z));
+    glowGeos.push(new THREE.SphereGeometry(0.095, 6, 4).translate(p.x, p.y, p.z));
+  }
+
+  /* 아치 리브 — 바닥 밑으로 휘어진 금빛 아치 (마디마다) */
+  for (let k = 0; k < arches; k++) {
+    const ribPts = [];
+    for (let s = 0; s <= 12; s++) {
+      const t = (k + s / 12) / arches;
+      const p = curve.getPoint(Math.min(1, t));
+      ribPts.push(new THREE.Vector3(p.x, p.y - 0.30 - Math.sin((s / 12) * Math.PI) * 2.6, p.z));
+    }
+    goldGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 14, 0.13, 5, false));
+    /* 아치 끝 기둥 */
+    for (const t of [k / arches, (k + 1) / arches]) {
+      const p = curve.getPoint(Math.min(1, Math.max(0, t)));
+      brassGeos.push(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 8).translate(p.x, p.y - 1.5, p.z));
+      glowGeos.push(new THREE.SphereGeometry(0.16, 7, 6).translate(p.x, p.y - 2.85, p.z));
+    }
   }
 
   bridgeParts.gold.push(...goldGeos);
@@ -1087,16 +1274,18 @@ function makeBridge(pa, pb, lift) {
   bridgeParts.glow.push(...glowGeos);
 
   const samples = [];
-  const N = 80;
+  const N = 200;
   for (let i = 0; i <= N; i++) samples.push(curve.getPoint(i / N));
   const rec = { a: pa, b: pb, curve, samples };
   bridges.push(rec);
   return rec;
 }
-makeBridge("sun", "knights", 4.3);
-makeBridge("sun", "art", 4.1);
-makeBridge("knights", "spirit", 4.7);
-makeBridge("art", "spirit", 4.5);
+/* 다섯 갈래 황금 아치 다리 — 군도를 한 바퀴 도는 순환로 + 중앙 대로 */
+makeBridge("sun", "knights", 7.0);
+makeBridge("sun", "art", 6.6);
+makeBridge("knights", "spirit", 8.0);
+makeBridge("art", "spirit", 7.6);
+makeBridge("sun", "spirit", 10.5);
 
 /* 네 다리의 조각을 한 번에 병합 — 드로우콜 절약 */
 (function bakeBridges() {
@@ -1128,7 +1317,12 @@ const tmpV = new THREE.Vector3();
 function planetOfPoint(x, z) {
   for (const [k, p] of Object.entries(PLANETS)) {
     const dx = x - p.pos.x, dz = z - p.pos.z;
-    if (dx * dx + dz * dz <= (p.r - 0.7) * (p.r - 0.7)) return { planet: k, y: p.pos.y };
+    const d2 = dx * dx + dz * dz;
+    const lim = p.r - 0.55;
+    if (d2 <= lim * lim) {
+      const d = Math.sqrt(d2);
+      return { planet: k, y: p.pos.y + terrainH(p, d, Math.atan2(dz, dx)) };
+    }
   }
   return null;
 }
@@ -1140,7 +1334,7 @@ function nearestOnBridge(x, z) {
       if (!best || d < best.d) best = { d, p: s, bridge: b };
     }
   }
-  return best && best.d < 2.0 ? best : null;
+  return best && best.d < 2.8 ? best : null;
 }
 function groundAt(x, z) {
   const pl = planetOfPoint(x, z);
@@ -1161,10 +1355,10 @@ const SHADOW_TEX = blobShadowTexture();
 const chars = new Map();   // id → {def, root, shadow, pos, ...}
 
 function spawnChar(def, isPlayer = false) {
-  const h = isPlayer ? 3.05 : 2.80;
+  const h = isPlayer ? 4.05 : 3.62;
   const type = FIG_SPEC[def.fig] ? def.fig : "pally";
   const detail = isPlayer ? "full" : "lite";
-  const root = buildArtToy(type, { h, inst: def.inst, badgeTint: ST_HEX[def.status] || ST_HEX.waiting, detail });
+  const root = buildArtToy(type, { h, inst: def.inst, badgeTint: ST_HEX[def.status] || ST_HEX.waiting, detail, rank: def.rank ?? 2 });
 
   const fac = FACILITIES[def.planet][0];
   const fw = facilityWorld.get(`${def.planet}:${fac.id}`);
@@ -1245,7 +1439,7 @@ canvas.addEventListener("click", (e) => {
 });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  cam.dist = clamp(cam.dist + e.deltaY * 0.045, 16, 110);
+  cam.dist = clamp(cam.dist + e.deltaY * 0.06, 14, 220);
   cam.userZoomed = true;
 }, { passive: false });
 
@@ -1259,7 +1453,7 @@ canvas.addEventListener("touchstart", (e) => {
 canvas.addEventListener("touchmove", (e) => {
   if (e.touches.length === 2 && pinch) {
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    cam.dist = clamp(cam.dist * (pinch / d), 16, 110);
+    cam.dist = clamp(cam.dist * (pinch / d), 14, 220);
     cam.userZoomed = true;
     pinch = d;
   }
@@ -1299,6 +1493,10 @@ joyEl?.addEventListener("pointercancel", joyEnd);
 let hopT = -10;
 function hop() { hopT = performance.now(); }
 
+/* 질주 — PC Shift / 모바일 질주 버튼 (누르고 있는 동안) */
+const sprinting = () => !!(S.sprint || keys.has("ShiftLeft") || keys.has("ShiftRight"));
+const playerBoost = () => (sprinting() ? 2.05 : 1);
+
 function moveInput() {
   let x = 0, y = 0;
   if (keys.has("KeyW") || keys.has("ArrowUp")) y -= 1;
@@ -1311,10 +1509,10 @@ function moveInput() {
 }
 
 const ZONE_TEXT = {
-  sun: ["창조자 행성", "성좌 회의 제단 · 별빛 분수대"],
-  knights: ["4계 기사단 행성", "별빛 테라스 카페 · 달빛 누각"],
-  art: ["조형술사 행성", "크리스탈 아틀리에 · 수정 정원"],
-  spirit: ["정령단 행성", "천문대 데크 · 모닥불"],
+  sun: ["창조자 행성", "성좌 회의 제단 · 대광장 · 수정 폭포"],
+  knights: ["4계 기사단 행성", "별빛 카페 · 달빛 누각 · 아티팩트 대장간"],
+  art: ["조형술사 행성", "크리스탈 아틀리에 · 대도서관 아카이브"],
+  spirit: ["정령단 행성", "회전 혼천의 천문대 · 모닥불 카페테리아"],
 };
 let curPlanet = null;
 let zoneTimer = null;
@@ -1339,11 +1537,12 @@ function updatePlayer(dt) {
   const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
   const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
   const dir = new THREE.Vector3().addScaledVector(fwd, -inp.y).addScaledVector(right, inp.x).normalize();
-  const step = me.speed * dt * Math.min(1, mag);
+  const step = me.speed * playerBoost() * dt * Math.min(1, mag);
 
   const tryMove = (nx, nz) => {
     const g = groundAt(nx, nz);
-    if (g) { me.pos.set(nx, g.y, nz); return true; }
+    // 테라스 단은 0.62 이상 올라갈 수 없다 (계단·경사로로만 오른다). 내려가는 건 자유.
+    if (g && g.y <= me.pos.y + 0.62) { me.pos.set(nx, g.y, nz); return true; }
     return false;
   };
   if (!tryMove(me.pos.x + dir.x * step, me.pos.z + dir.z * step)) {
@@ -1364,11 +1563,40 @@ function updatePlayer(dt) {
 
 /* NPC 산책 · 시설 방문 */
 function facilityOf(planet, id) { return facilityWorld.get(`${planet}:${id}`); }
-function randomSpot(planet) {
+
+/* 섬 안에서 테라스 단을 건너는 경로 — 가까운 경사로를 거쳐 간다 */
+function planRoute(planetKey, from, to) {
+  const def = PLANETS[planetKey];
+  const cx = def.pos.x, cz = def.pos.z;
+  const dFrom = Math.hypot(from.x - cx, from.z - cz);
+  const dTo = Math.hypot(to.x - cx, to.z - cz);
+  const hFrom = terrainH(def, dFrom, Math.atan2(from.z - cz, from.x - cx));
+  const hTo = terrainH(def, dTo, Math.atan2(to.z - cz, to.x - cx));
+  if (Math.abs(hFrom - hTo) < 0.28) return [to];
+  const ang = Math.atan2(to.z - cz, to.x - cx);
+  let best = null;
+  for (const ra of def.ramps || []) {
+    const dd = Math.abs(angDiff(ang, ra));
+    if (!best || dd < best.d) best = { d: dd, a: ra };
+  }
+  if (!best) return [to];
+  const a = best.a;
+  const pt = (d) => new THREE.Vector3(
+    cx + Math.cos(a) * d,
+    def.pos.y + terrainH(def, d, a),
+    cz + Math.sin(a) * d
+  );
+  // 경사로 입구 → 같은 각도로 목표 반지름까지 → 목표
+  return [pt(dFrom), pt(dTo), to];
+}
+
+function randomSpot(planet, from) {
   const list = FACILITIES[planet];
   const f = pick(list);
   const fw = facilityOf(planet, f.id);
-  return fw ? pick(fw.spots).clone() : null;
+  if (!fw) return null;
+  const spot = pick(fw.spots).clone();
+  return { spot, fw };
 }
 function updateNPC(rec, dt, now) {
   if (now < (rec.hold || 0)) { rec.moving = false; return; }
@@ -1377,15 +1605,41 @@ function updateNPC(rec, dt, now) {
     const dx = t.x - rec.pos.x, dz = t.z - rec.pos.z;
     const d = Math.hypot(dx, dz);
     const step = rec.speed * dt;
-    if (d <= step || d < 0.08) { rec.pos.copy(t); rec.path.shift(); if (!rec.path.length) rec.wait = now + rand(2200, 6500); }
-    else { rec.pos.x += (dx / d) * step; rec.pos.z += (dz / d) * step; rec.facing = Math.atan2(dx, dz); }
+    if (d <= step || d < 0.10) {
+      rec.pos.copy(t);
+      rec.path.shift();
+      if (!rec.path.length) {
+        rec.work = rec.workTarget || null;
+        rec.wait = now + rand(4500, 11000);
+      }
+    } else {
+      rec.pos.x += (dx / d) * step;
+      rec.pos.z += (dz / d) * step;
+      rec.pos.y += (t.y - rec.pos.y) * Math.min(1, dt * 4);
+      rec.facing = Math.atan2(dx, dz);
+    }
     rec.moving = true;
-  } else if (now >= rec.wait) {
-    const sp = randomSpot(rec.def.planet);
-    if (sp) rec.path = [sp];
-    rec.wait = now + rand(2600, 7000);
-    rec.moving = false;
-  } else rec.moving = false;
+    return;
+  }
+  rec.moving = false;
+  /* 시설 앞에서 머무는 동안은 시설 쪽을 바라보며 작업 자세 */
+  if (rec.work) {
+    const w = rec.work.pos;
+    const want = Math.atan2(w.x - rec.pos.x, w.z - rec.pos.z);
+    let d = want - rec.facing;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    rec.facing += d * Math.min(1, dt * 3);
+  }
+  if (now >= rec.wait) {
+    const got = randomSpot(rec.def.planet, rec.pos);
+    if (got) {
+      rec.path = planRoute(rec.def.planet, rec.pos, got.spot);
+      rec.workTarget = got.fw;
+      rec.work = null;
+    }
+    rec.wait = now + rand(1200, 3600);
+  }
 }
 
 /* 수다 (시설에서 모여 대화) */
@@ -1744,6 +1998,86 @@ $("#saveMsg").addEventListener("click", async () => {
   }
 });
 
+/* ─────────────────────────────────────────── 시설 동적 요소 */
+function updateStructureFX(fw, dt, t) {
+  const list = fw.obj.userData.anim;
+  if (list) {
+    for (const a of list) {
+      const o = a.obj;
+      switch (a.kind) {
+        case "spin": o.rotation.y += (a.sp || 0) * dt; break;
+        case "spinAxis": o.rotation[a.axis || "y"] += (a.sp || 0) * dt; break;
+        case "rock": o.rotation[a.axis || "x"] = Math.sin(t * (a.speed || 0.2) + (a.ph || 0)) * (a.amp || 0.3); break;
+        case "float":
+          if (a.y0 === undefined) a.y0 = o.position.y;
+          o.position.y = a.y0 + Math.sin(t * (a.speed || 1) + (a.ph || 0)) * (a.amp || 0.2);
+          break;
+        case "orbit": {
+          const ang = (a.ph || 0) + t * (a.speed || 0.2);
+          o.position.set((a.cx || 0) + Math.cos(ang) * a.r, a.y ?? o.position.y, (a.cz || 0) + Math.sin(ang) * a.r);
+          break;
+        }
+        case "pulse": {
+          if (a.s0 === undefined) a.s0 = o.scale.x;
+          o.scale.setScalar(a.s0 * (1 + Math.sin(t * (a.speed || 1)) * (a.amp || 0.1)));
+          break;
+        }
+        case "flicker": o.scale.y = 1 + Math.sin(t * (a.speed || 9)) * (a.amp || 0.2) + Math.sin(t * (a.speed || 9) * 2.3) * 0.05; break;
+        case "flickerLight": o.intensity = (a.base || 50) + Math.sin(t * 11) * (a.amp || 20) * 0.5 + Math.random() * (a.amp || 20) * 0.4; break;
+      }
+    }
+  }
+  /* 인스턴싱 파티클 (불티·빛 입자) */
+  const sp = fw.obj.userData.sparks;
+  if (sp) {
+    const { mesh, seeds, m4, q, v, s } = sp;
+    for (let i = 0; i < seeds.length; i++) {
+      const sd = seeds[i];
+      const life = ((t * sd.sp + sd.ph) % 2.4) / 2.4;
+      const y = 1.35 + life * 3.4;
+      const r = sd.r * (1 - life * 0.55);
+      v.set(Math.cos(sd.a + life * 1.7) * r, y, -0.9 + Math.sin(sd.a + life * 1.7) * r * 0.7);
+      const k = Math.max(0.001, 1 - life);
+      s.set(k, k, k);
+      m4.compose(v, q, s);
+      mesh.setMatrixAt(i, m4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  const mo = fw.obj.userData.motes;
+  if (mo) {
+    const { mesh, seeds, m4, q, v, s, cz } = mo;
+    for (let i = 0; i < seeds.length; i++) {
+      const sd = seeds[i];
+      const life = ((t * sd.sp + sd.ph) % 3.0) / 3.0;
+      const ang = sd.a + life * 2.2;
+      const r = sd.r * (0.5 + Math.sin(life * Math.PI) * 0.8);
+      v.set(Math.cos(ang) * r, 0.5 + life * 3.4, (cz || 0) + Math.sin(ang) * r);
+      const k = Math.sin(life * Math.PI) * 1.1 + 0.05;
+      s.set(k, k, k);
+      m4.compose(v, q, s);
+      mesh.setMatrixAt(i, m4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* ─────────────────────────────────────────── LOD — 먼 피규어는 장신구를 걷어낸다 */
+let lodT = 0;
+function updateLOD(now) {
+  if (now - lodT < 280) return;
+  lodT = now;
+  const cp = camera.position;
+  for (const [id, rec] of chars) {
+    const ms = rec.root.userData.parts?.meshes;
+    if (!ms) continue;
+    const d = Math.hypot(cp.x - rec.pos.x, cp.y - rec.pos.y, cp.z - rec.pos.z);
+    if (ms.metal) ms.metal.visible = d < 105;
+    if (ms.accent) ms.accent.visible = d < 105;
+    if (ms.eyes) ms.eyes.visible = d < 165;
+  }
+}
+
 /* ─────────────────────────────────────────── 루프 */
 let frameNo = 0;
 const timer = new THREE.Timer();
@@ -1785,6 +2119,30 @@ function placeSprite(rec, t) {
     }
   }
 
+  /* 다관절 걷기 — 다리는 반대로, 팔은 더 반대로 흔든다 */
+  const ms = P.meshes;
+  if (ms.legL && ms.legR) {
+    const amp = moving ? 0.62 : 0.025;
+    const ph = rec.walkPhase;
+    const swing = Math.sin(ph) * amp;
+    ms.legL.rotation.x = swing;
+    ms.legR.rotation.x = -swing;
+    if (ms.armL && ms.armR) {
+      if (!moving && rec.work) {
+        /* 시설 앞 작업 자세 — 팔을 번쩍였다 내리는 리듬 */
+        const w = Math.sin(t * 4.2 + rec.bobT) * 0.34;
+        ms.armR.rotation.x = -0.95 + w;
+        ms.armL.rotation.x = -0.30 - w * 0.4;
+      } else {
+        ms.armL.rotation.x = -swing * 0.62;
+        ms.armR.rotation.x = swing * 0.62;
+      }
+    }
+    /* 작업 중에는 살짝 숙인다 */
+    const lean = !moving && rec.work ? 0.16 + Math.sin(t * 4.2 + rec.bobT) * 0.05 : 0;
+    inner.rotation.x += (lean - inner.rotation.x) * 0.12;
+  }
+
   // 호기 배지 — 살짝 떠서 흔들리기
   if (P.meshes.badge) {
     P.meshes.badge.position.y = 1.16 + Math.sin(t * 1.6 + rec.bobT) * 0.02;
@@ -1806,10 +2164,11 @@ function animate() {
   const jumpAge = (performance.now() - hopT) / 1000;
   const jump = jumpAge >= 0 && jumpAge < 0.75 ? Math.sin((jumpAge / 0.75) * Math.PI) * 1.6 : 0;
   for (const rec of chars.values()) {
-    if (rec.moving) rec.walkPhase += dt * (rec.isPlayer ? 9.5 : 7.2);
+    if (rec.moving) rec.walkPhase += dt * (rec.isPlayer ? 9.5 : 7.2) * (rec.isPlayer ? playerBoost() : 1);
     placeSprite(rec, t);
     if (rec.isPlayer) rec.root.position.y += jump;
   }
+  updateLOD(now);
 
   // 시설 애니메이션
   for (const fw of facilityWorld.values()) {
@@ -1845,6 +2204,7 @@ function animate() {
       const k = 1 + Math.sin(t * 1.7) * 0.10;
       fw.obj.userData.orbHalo.scale.setScalar(k);
     }
+    updateStructureFX(fw, dt, t);
   }
 
   // 외곽 궤도 링 — 천천히 돈다
@@ -1863,7 +2223,7 @@ function animate() {
   }
 
   // 카메라
-  camTarget.set(me.pos.x, me.pos.y + 2.2, me.pos.z);
+  camTarget.set(me.pos.x, me.pos.y + 2.9, me.pos.z);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const desired = new THREE.Vector3(
     camTarget.x + Math.sin(cam.yaw) * cp * cam.dist,
@@ -1872,6 +2232,12 @@ function animate() {
   );
   camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
   camera.lookAt(camTarget);
+  /* 질주할 때 시야각이 살짝 넓어지는 속도감 */
+  const wantFov = camBaseFov + (sprinting() && me.moving ? 6.5 : 0);
+  if (Math.abs(camera.fov - wantFov) > 0.05) {
+    camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+  }
 
   updateNear();
   updateOverlays();
@@ -1955,7 +2321,19 @@ $$("#drFilters .fbtn").forEach((b) => b.addEventListener("click", () => { S.filt
 $("#btnConnect").addEventListener("click", () => { const id = S.selected || "raphael"; openSheet(id, "connect"); });
 
 $("#actTalk").addEventListener("click", tryInteract);
-$("#actJump").addEventListener("click", hop);
+$("#actJump")?.addEventListener("click", hop);
+/* 질주 버튼 — 누르고 있는 동안 달린다 (모바일) */
+(() => {
+  const b = $("#actSprint");
+  if (!b) return;
+  const on = (e) => { e.preventDefault(); S.sprint = true; b.classList.add("on"); };
+  const off = () => { S.sprint = false; b.classList.remove("on"); };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointercancel", off);
+  b.addEventListener("pointerleave", off);
+  b.addEventListener("blur", off);
+})();
 $("#actList").addEventListener("click", openDrawer);
 $("#tcClose").addEventListener("click", closeTalkCard);
 $("#tcTalk").addEventListener("click", () => { if (card.dataset.id) openSheet(card.dataset.id, "write"); });
@@ -1991,6 +2369,9 @@ boot();
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
   chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg, joy, bloomPass, composer, SPINNERS,
+  PLANETS, FACILITIES, facilityWorld,
+  heightAt: (pid, x, z) => { const d = PLANETS[pid]; return d.pos.y + terrainAt(d, x - d.pos.x, z - d.pos.z); },
+  sprintOn: (v) => { S.sprint = !!v; $("#actSprint")?.classList.toggle("on", !!v); },
   input: () => moveInput(),
   step: (n = 60, dt = 1 / 60) => { for (let i = 0; i < n; i++) updatePlayer(dt); return { x: +chars.get(ME.id).pos.x.toFixed(2), z: +chars.get(ME.id).pos.z.toFixed(2) }; },
   freeze: (v) => { S.frozen = !!v; },
@@ -2001,6 +2382,8 @@ window.__sanctum = {
     planets: planetObjs.size,
     bridges: bridges.length,
     facilities: facilityWorld.size,
+    terraces: Object.values(PLANETS).reduce((a, p) => a + p.tiers.length, 0),
+    sprint: sprinting(),
     player: (() => { const c = chars.get(ME.id); return { x: +c.pos.x.toFixed(2), y: +c.pos.y.toFixed(2), z: +c.pos.z.toFixed(2) }; })(),
     talking: S.talk ? S.talk.a : null,
     bubbles: [...bubEls.values()].filter((e) => e.classList.contains("on")).length,

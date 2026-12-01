@@ -21,7 +21,7 @@ import { buildArtToy, FIG_SPEC } from "../v3/figures.js";
 
 const W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(2);
+renderer.setPixelRatio(+(new URLSearchParams(location.search).get("dpr") || 2));
 renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -81,16 +81,20 @@ const LIST = (new URLSearchParams(location.search).get("list") || "chairman,raph
 const ROW = +(new URLSearchParams(location.search).get("row") || 10);
 const GAPQ = +(new URLSearchParams(location.search).get("gap") || 0);
 const GAP = GAPQ || 1.17;
+const ROWZ = +(new URLSearchParams(location.search).get("rowz") || 2.0);
 const H_ = 2.3;
 
 const made = [];
 function layout() {
   LIST.forEach((type, i) => {
-    const inst = +type.replace(/[^0-9]/g, "") || 0;
-    const base = type.replace(/[0-9]+$/, "");
-    const g = buildArtToy(base, { h: H_, inst: inst || undefined, badgeTint: "#f1d69a" });
+    const [raw, rankQ] = type.split("@");
+    const inst = +raw.replace(/[^0-9]/g, "") || 0;
+    const base = raw.replace(/[0-9]+$/, "");
+    const detail = (new URLSearchParams(location.search).get("detail") || "full");
+    const g = buildArtToy(base, { h: H_, inst: inst || undefined, badgeTint: "#f1d69a",
+      rank: rankQ !== undefined ? +rankQ : 2, detail });
     const col = i % ROW, row = Math.floor(i / ROW);
-    g.position.set((col - (ROW - 1) / 2) * GAP, 0, row * 2.0);
+    g.position.set((col - (ROW - 1) / 2) * GAP, 0, row * ROWZ);
     g.rotation.y = 0;
     scene.add(g);
     made.push(g);
@@ -101,7 +105,7 @@ layout();
 /* 화면에 맞게 카메라 자동 배치 */
 (function fit() {
   const rows = Math.ceil(LIST.length / ROW);
-  const depth = (rows - 1) * 2.0;
+  const depth = (rows - 1) * ROWZ;
   const halfW = (ROW * GAP) / 2 + 0.55;
   const halfH = (depth + H_ * 1.18) / 2 + 0.15;
   const t = Math.tan((camera.fov * Math.PI) / 360);
@@ -121,7 +125,7 @@ function labels() {
   const v = new THREE.Vector3();
   LIST.forEach((type, i) => {
     const col = i % ROW, row = Math.floor(i / ROW);
-    const x = (col - (ROW - 1) / 2) * GAP, z = row * 2.0;
+    const x = (col - (ROW - 1) / 2) * GAP, z = row * ROWZ;
     v.set(x, -0.02, z).project(camera);
     const d = document.createElement("div");
     d.textContent = type;
@@ -132,6 +136,9 @@ function labels() {
 labels();
 
 let n = 0;
+window.__made = made;
+window.__stop = () => { renderer.setAnimationLoop(null); renderer.render(scene, camera); };
+window.__frames = () => n;
 renderer.setAnimationLoop(() => {
   n++;
   made.forEach((g, i) => { g.rotation.y = Math.sin(n * 0.01 + i) * 0.06; });

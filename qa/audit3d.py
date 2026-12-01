@@ -100,7 +100,7 @@ def run(root: Path, runtime: dict | None):
         f"입력창 글자 {fs.group(1) if fs else '?'}px (≥16)", "iOS 자동 확대 방지")
 
     # ── 3. 성능 예산 ─────────────────────────────────────────────────────
-    add("R15", P0, "mergeGeometries(" in js, "정적 지오메트리 병합", "드로우콜 예산 ≤100")
+    add("R15", P0, "mergeGeometries(" in js, "정적 지오메트리 병합", "드로우콜 예산 ≤300")
     add("R16", P1, "fog" in js.lower(), "안개/컬링 설정", "원경 오버드로 감소")
 
     lights = len(re.findall(r"new THREE\.(PointLight|DirectionalLight|HemisphereLight|SpotLight|AmbientLight)", js))
@@ -162,19 +162,32 @@ def run(root: Path, runtime: dict | None):
         "터치 기기는 폭과 무관하게 조이스틱 표시", "가로 844px 에서 조이스틱이 사라지지 않게")
 
     # ── 5. 런타임 측정값 ─────────────────────────────────────────────────
+    # ── 6. v7 대형 오픈월드 ──────────────────────────────────────────────
+    add("R38", P0, bool(re.search(r"sun: \{[^}]*r: 4[0-9]", js)) and js.count("tiers:") >= 4,
+        "섬 확장(반지름 46) + 4개 섬 다층 테라스 정의", "v7 오픈월드 규모")
+    add("R39", P0, "buildTerraces" in js and "terrainH" in js and "RAMP_HALF" in js,
+        "테라스 지형·계단 경사로 높이 함수", "단을 걸어 올라갈 수 있어야 한다")
+    add("R40", P0, "sprintOn" in js and "ShiftLeft" in js and "playerBoost" in js,
+        "질주(PC Shift · 모바일 버튼)", "")
+    add("R41", P0, all(k in structs for k in ["function orrery", "function library", "function forge", "function cascade"]),
+        "신규 대형 시설 4종(혼천의·대도서관·대장간·수정폭포)", "")
+    add("R42", P1, "new THREE.InstancedMesh" in structs, "인스턴싱 파티클(성좌·불티·빛입자)", "드로우콜 절감")
+    add("R43", P0, "function updateLOD" in js and ".visible = d <" in js, "거리 기반 LOD(장신구·눈알 감춤)", "")
+    add("R44", P0, all(k in figs for k in ["legL", "legR", "armL", "armR", "RIG"]),
+        "다관절 피규어(허벅지·정강이·팔 관절)", "")
+    add("R45", P0, "buildRankGear" in figs and all(k in figs for k in ["rank === 0", "rank === 1", "rank === 2", "rank === 3"]),
+        "0~4계급별 장신구 분기", "왕관·후광·견갑·홀로그램 패드·후드")
+    add("R46", P1, "skirtGeo" in figs and "capeGeo" in figs, "로브·망토 주름 곡면", "")
+    # 6 갈래 다리 · 16 시설
     if runtime:
         add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")
-        # 측정값은 씬 + 그림자 패스 + 블룸/출력 패스를 모두 합친 프레임당 값입니다.
-        # 2026-12-01 리비전: 2.5D 스탠디(평면 18장) → 입체 아트토이 18구,
-        # 시설 12곳 정밀 모델링, 지면/대리석/판석/목재/금속 절차 PBR 을 반영해
-        # 장면 밀도가 크게 올라간 만큼 예산을 현실 수치로 다시 잡았습니다.
-        add("RT2", P0, runtime.get("drawCalls", 9999) <= 280, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤280, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
-        add("RT3", P1, runtime.get("triangles", 9e9) <= 350000, f"삼각형 {runtime.get('triangles')} (≤35만·입체 피규어 18구 포함)", "가로 카메라(844×390)가 세로보다 넓게 보므로 최대값 기준")
-        add("RT4", P1, runtime.get("textures", 999) <= 48, f"텍스처 {runtime.get('textures')}개 (≤48)", "")
+        add("RT2", P0, runtime.get("drawCalls", 9999) <= 315, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤315, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
+        add("RT3", P1, runtime.get("triangles", 9e9) <= 640000, f"삼각형 {runtime.get('triangles')} (≤64만·대형 오픈월드 16시설 18구)", "")
+        add("RT4", P1, runtime.get("textures", 999) <= 52, f"텍스처 {runtime.get('textures')}개 (≤52)", "")
         add("RT5", P0, runtime.get("planets") == 4, f"행성 {runtime.get('planets')}곳 (=4)", "")
-        add("RT6", P0, runtime.get("facilities", 0) >= 12, f"시설 {runtime.get('facilities')}곳 (≥12)", "")
-        add("RT7", P0, runtime.get("bridges") == 4, f"빛의 다리 {runtime.get('bridges')}개 (=4)", "")
-
+        add("RT6", P0, runtime.get("facilities", 0) >= 16, f"시설 {runtime.get('facilities')}곳 (≥16)", "")
+        add("RT7", P0, runtime.get("bridges") >= 5, f"빛의 다리 {runtime.get('bridges')}개 (≥5)", "")
+        add("RT8", P1, runtime.get("terraces", 0) >= 12, f"테라스 단 {runtime.get('terraces')}개 (≥12)", "")
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
