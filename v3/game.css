@@ -132,9 +132,9 @@ img{display:block;max-width:100%}
   background:radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 42%, rgba(3,4,10,.45) 78%, rgba(2,3,8,.78) 100%);}
 .bub{
   position:absolute;left:0;top:0;transform:translate(-50%,-100%);
-  max-width:182px;padding:7px 10px 8px;border-radius:13px;word-break:keep-all;
+  max-width:160px;padding:6px 9px 7px;border-radius:12px;word-break:keep-all;
   background:linear-gradient(180deg,rgba(26,34,54,.97),rgba(14,19,32,.97));
-  color:#eee7d7;font-size:11.5px;line-height:1.4;font-weight:600;letter-spacing:-.01em;
+  color:#eee7d7;font-size:11px;line-height:1.38;font-weight:600;letter-spacing:-.01em;
   box-shadow:0 14px 30px -16px #000, inset 0 0 0 1px rgba(226,190,108,.32);
   opacity:0;transition:opacity .25s;
   text-align:left;

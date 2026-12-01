@@ -39,10 +39,10 @@ const RANKS = {
 
 /* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표) */
 const PLANETS = {
-  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x4c3a18, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
-  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x1d2740, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
-  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x35203a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x211d3e, pos: new THREE.Vector3(2, 24, -98),     r: 21 },
+  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x6b5326, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
+  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x27324d, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
+  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x452b4c, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2d2752, pos: new THREE.Vector3(2, 24, -98),     r: 21 },
 };
 
 const FACILITIES = {
@@ -211,7 +211,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x05070d, 0.0032);
+scene.fog = new THREE.FogExp2(0x0a0f1e, 0.0030);
 
 /* 카메라 · 후처리 · 조명 */
 function camDefaults() {
@@ -253,7 +253,7 @@ key.shadow.bias = -0.0009;
 key.shadow.normalBias = 0.55;
 scene.add(key);
 scene.add(key.target);
-const rim = new THREE.DirectionalLight(0x9fb4ff, 0.85);
+const rim = new THREE.DirectionalLight(0x86a6ff, 1.35);
 rim.position.set(-46, 30, -54);
 scene.add(rim);
 const warmFill = new THREE.PointLight(0xffb066, 26, 60, 2);
@@ -585,7 +585,7 @@ function groundTexture() {
     x.stroke();
   }
   // 타일 격자
-  x.strokeStyle = "rgba(226,190,108,.30)"; x.lineWidth = 2.4;
+  x.strokeStyle = "rgba(232,200,120,.45)"; x.lineWidth = 2.6;
   for (let i = 0; i <= 8; i++) {
     const p = i * (S / 8);
     x.beginPath(); x.moveTo(p, 0); x.lineTo(p, S); x.stroke();
@@ -645,7 +645,7 @@ function buildPlanet(key_, def) {
   /* 지면 */
   const topMat = new THREE.MeshStandardMaterial({
     map: GROUND_TEX, color: def.ground, roughness: 0.86, metalness: 0.18,
-    emissive: new THREE.Color(def.color).multiplyScalar(0.07), envMapIntensity: 0.5,
+    emissive: new THREE.Color(def.color).multiplyScalar(0.11), envMapIntensity: 0.5,
   });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.985, 3.4, 96, 1), topMat);
   top.position.y = -1.7;
