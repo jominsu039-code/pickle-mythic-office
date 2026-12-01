@@ -207,6 +207,13 @@ scene.background = new THREE.Color(0x05070d);
 scene.fog = new THREE.FogExp2(0x05070d, 0.0042);
 
 const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 900);
+function fitFov() {
+  const a = innerWidth / innerHeight;
+  camera.fov = a < 0.85 ? 62 : a < 1.2 ? 54 : 46;
+  camera.aspect = a;
+  camera.updateProjectionMatrix();
+}
+fitFov();
 
 /* 조명 */
 scene.add(new THREE.HemisphereLight(0xa9c0ff, 0x241a3a, 1.25));
@@ -303,7 +310,7 @@ const GROUND_TEX = groundTexture();
 
 const M = {
   rock: new THREE.MeshStandardMaterial({ color: 0x2b2f45, roughness: 0.95, metalness: 0.05 }),
-  under: new THREE.MeshStandardMaterial({ color: 0x2a2742, roughness: 0.95, metalness: 0.12, flatShading: true }),
+  under: new THREE.MeshStandardMaterial({ color: 0x3b3660, roughness: 0.95, metalness: 0.14, flatShading: true, emissive: 0x120f24, emissiveIntensity: 0.8 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xd9ae5f, roughness: 0.28, metalness: 0.95, emissive: 0x4a3208, emissiveIntensity: 0.6 }),
   goldDim: new THREE.MeshStandardMaterial({ color: 0x9a7838, roughness: 0.5, metalness: 0.8, emissive: 0x2a1d05, emissiveIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0.1 }),
@@ -330,10 +337,13 @@ function buildPlanet(key_, def) {
     g.add(inlay);
   }
 
-  const under = new THREE.Mesh(new THREE.ConeGeometry(def.r * 0.94, def.r * 1.25, 48, 3, true), M.under);
+  const under = new THREE.Mesh(new THREE.ConeGeometry(def.r * 0.94, def.r * 0.75, 48, 3, true), M.under);
   under.rotation.x = Math.PI;
-  under.position.y = -1.1 - def.r * 0.62;
+  under.position.y = -1.1 - def.r * 0.37;
   g.add(under);
+  const rootRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.42, 0.22, 6, 48), M.goldDim);
+  rootRing.rotation.x = Math.PI / 2; rootRing.position.y = -1.1 - def.r * 0.74;
+  g.add(rootRing);
 
   const rimRing = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.995, 0.3, 8, 128), M.gold);
   rimRing.rotation.x = Math.PI / 2; rimRing.position.y = -0.05;
@@ -1007,7 +1017,7 @@ function updateOverlays() {
     if (!showB && !showT) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
     const p = project(new THREE.Vector3(rec.pos.x, rec.sprite.position.y + rec.h * 0.62, rec.pos.z));
     if (!p) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
-    if (b && showB) { b.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; b.classList.add("on"); }
+    if (b && showB) { const bx = clamp(p.x, 86, innerWidth - 86); b.style.transform = `translate(${bx}px,${p.y}px) translate(-50%,-100%)`; b.classList.add("on"); }
     else if (b) b.classList.remove("on");
     if (t && showT) { t.style.transform = `translate(${p.x}px,${p.y + 16}px) translate(-50%,-50%)`; t.classList.add("on"); }
     else if (t) t.classList.remove("on");
@@ -1258,8 +1268,7 @@ function animate() {
 
 /* ─────────────────────────────────────────── 리사이즈 */
 addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  fitFov();
   renderer.setSize(innerWidth, innerHeight);
 });
 

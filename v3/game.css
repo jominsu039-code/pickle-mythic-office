@@ -289,9 +289,18 @@ textarea::placeholder{color:#4f5770}
   .actions{bottom:24px;right:24px}
 }
 @media (max-width:700px){
-  .brand-txt h1{font-size:13px}
-  .hbtn{padding:0 10px;height:32px;font-size:11px}
+  .brand{padding:5px 10px 5px 5px;gap:7px}
+  .crest{width:26px;height:26px;flex-basis:26px;border-radius:9px}
+  .crest svg{width:14px;height:14px}
+  .brand-txt p{display:none}
+  .brand-txt h1{font-size:12.5px}
+  .pill{height:21px;font-size:9.5px;padding:0 8px}
+  .hbtn{padding:0 9px;height:30px;font-size:10.5px;border-radius:10px}
+  .hbtn svg{width:12px;height:12px}
+  #btnDrawer span, #btnConnect span{display:none}
+  #btnDrawer, #btnConnect{width:32px;padding:0;justify-content:center}
   .hint-bar{display:none}
   .joy{display:block}
-  .talkcard{bottom:170px}
+  .talkcard{bottom:170px;width:min(94vw,400px)}
+  .bub{max-width:132px;font-size:10.5px;padding:6px 8px 7px}
 }
