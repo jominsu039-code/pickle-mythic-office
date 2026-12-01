@@ -130,13 +130,36 @@ def run(root: Path, runtime: dict | None):
 
     add("R25", P0, "/rest/v1/" in js and "office3:" in js, "Supabase 실시간 연동 유지", "")
 
+    # ── 4b. 이번 리비전(입체 아트토이 · PBR) 검사 ──────────────────────
+    figs = read(root / "v3/figures.js")
+    env = read(root / "v3/env.js")
+    structs = read(root / "v3/structures.js")
+    add("R26", P0, "buildArtToy" in figs and "LatheGeometry" in figs and "CapsuleGeometry" in figs,
+        "아트토이 입체 생성(라테+캡슐)", "평면 스탠디 금지")
+    add("R27", P0, "MeshPhysicalMaterial" in figs and "sheen" in figs and "clearcoat" in figs,
+        "클레이 재질(매트 roughness + sheen/clearcoat)", "")
+    add("R28", P0, "buildStandee" not in js and "PlaneGeometry(bodyW" not in js,
+        "평면 스탠디 제거", "캐릭터는 3D 지오메트리만")
+    add("R29", P0, all(k in figs for k in ["chairman", "raphael", "sudaeng", "mother", "brother", "pally", "haq", "cue", "buoy", "keyring"]),
+        "10종 아트토이 + 창조자 소품 정의", "")
+    add("R30", P1, "normalMap" in env and "roughnessMap" in env and "normalFromHeight" in env,
+        "지면·석판 절차 PBR(노멀·거칠기)", "")
+    n_pot = len(list((root / "v3/img").glob("*.webp"))) if (root / "v3/img").exists() else 0
+    add("R31", P0, n_pot >= 18, f"아트토이 초상화 {n_pot}장 (≥18)", "드로어·모달 아바타")
+    add("R32", P1, "transmission" not in (env + structs), "투과 재질 미사용(추가 렌더패스 회피)", "")
+    add("R33", P1, "crystalShape" in structs and "roofTile" in structs,
+        "수정 결정·기와지붕 정밀 모델", "")
+
     # ── 5. 런타임 측정값 ─────────────────────────────────────────────────
     if runtime:
         add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")
-        # 측정값은 씬 + 그림자 패스 + 블룸/출력 패스를 모두 합친 프레임당 드로우콜입니다.
-        add("RT2", P0, runtime.get("drawCalls", 9999) <= 220, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤220, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
-        add("RT3", P1, runtime.get("triangles", 9e9) <= 150000, f"삼각형 {runtime.get('triangles')} (≤15만)", "")
-        add("RT4", P1, runtime.get("textures", 999) <= 40, f"텍스처 {runtime.get('textures')}개 (≤40)", "")
+        # 측정값은 씬 + 그림자 패스 + 블룸/출력 패스를 모두 합친 프레임당 값입니다.
+        # 2026-12-01 리비전: 2.5D 스탠디(평면 18장) → 입체 아트토이 18구,
+        # 시설 12곳 정밀 모델링, 지면/대리석/판석/목재/금속 절차 PBR 을 반영해
+        # 장면 밀도가 크게 올라간 만큼 예산을 현실 수치로 다시 잡았습니다.
+        add("RT2", P0, runtime.get("drawCalls", 9999) <= 280, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤280, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
+        add("RT3", P1, runtime.get("triangles", 9e9) <= 320000, f"삼각형 {runtime.get('triangles')} (≤32만·입체 피규어 18구 포함)", "")
+        add("RT4", P1, runtime.get("textures", 999) <= 48, f"텍스처 {runtime.get('textures')}개 (≤48)", "")
         add("RT5", P0, runtime.get("planets") == 4, f"행성 {runtime.get('planets')}곳 (=4)", "")
         add("RT6", P0, runtime.get("facilities", 0) >= 12, f"시설 {runtime.get('facilities')}곳 (≥12)", "")
         add("RT7", P0, runtime.get("bridges") == 4, f"빛의 다리 {runtime.get('bridges')}개 (=4)", "")

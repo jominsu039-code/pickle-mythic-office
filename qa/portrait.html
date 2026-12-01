@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>아트토이 초상화 렌더러</title>
+<style>
+  html, body { margin:0; background:transparent; overflow:hidden; }
+  canvas { display:block; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { buildArtToy, FIG_SPEC } from "../v3/figures.js";
+
+const W = 512, H = 640;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(2);
+renderer.setSize(W, H);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 60);
+
+/* 조명 — 스튜디오 */
+scene.add(new THREE.HemisphereLight(0xfff6ea, 0xc9b7a4, 1.0));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.8);
+key.position.set(2.6, 5.2, 4.4);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xd6e4ff, 0.85);
+fill.position.set(-4, 2.4, 2.4);
+scene.add(fill);
+const rimL = new THREE.DirectionalLight(0xffe0b0, 0.9);
+rimL.position.set(-1.6, 3.2, -4.2);
+scene.add(rimL);
+
+/* 환경맵 */
+(function env() {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.42, "#f2e9dd"); g.addColorStop(1, "#c2b2a0");
+  x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+  for (const [cx, cy, r, a] of [[120, 60, 150, 1], [400, 90, 110, 0.5]]) {
+    const s = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    s.addColorStop(0, `rgba(255,255,255,${a})`); s.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = s; x.fillRect(0, 0, 512, 256);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  scene.environment = t;
+})();
+
+const H_UNIT = 2.32;
+let current = null;
+
+function setFigure(type, inst) {
+  if (current) { scene.remove(current); current = null; }
+  const base = FIG_SPEC[type] ? type : "pally";
+  const g = buildArtToy(base, { h: H_UNIT, inst: inst || undefined, detail: "full" });
+  g.rotation.y = 0.10;
+  scene.add(g);
+  current = g;
+  const top = 1.30 * H_UNIT;          // 왕관·배지까지 여유
+  camera.position.set(0, H_UNIT * 0.70, H_UNIT * 2.68);
+  camera.lookAt(0, H_UNIT * 0.615, 0);
+  renderer.render(scene, camera);
+  return { type: base, top };
+}
+
+window.__setFigure = (type, inst) => {
+  const r = setFigure(type, inst);
+  renderer.render(scene, camera);
+  return r;
+};
+window.__ready = true;
+setFigure("chairman");
+</script>
+</body>
+</html>

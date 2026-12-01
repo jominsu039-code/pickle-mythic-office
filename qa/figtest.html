@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>아트토이 피규어 검수</title>
+<style>
+  html, body { margin:0; background:#f4ece1; overflow:hidden; }
+  canvas { display:block; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { buildArtToy, FIG_SPEC } from "../v3/figures.js";
+
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(2);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4ece1);
+
+/* 스튜디오 조명 */
+const hemi = new THREE.HemisphereLight(0xfff6ea, 0xd9c8b4, 1.1);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
+key.position.set(3, 6, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.near = 0.5; key.shadow.camera.far = 20;
+key.shadow.camera.left = -9; key.shadow.camera.right = 9;
+key.shadow.camera.top = 6; key.shadow.camera.bottom = -4;
+key.shadow.bias = -0.0009;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xd8e4ff, 0.75);
+fill.position.set(-5, 3, 3);
+scene.add(fill);
+
+/* 환경맵 — 부드러운 스튜디오 반사 (눈알·금속용) */
+(function env() {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.45, "#efe6da"); g.addColorStop(1, "#cbbba8");
+  x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+  const s = x.createRadialGradient(150, 70, 0, 150, 70, 130);
+  s.addColorStop(0, "rgba(255,255,255,1)"); s.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = s; x.fillRect(0, 0, 512, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  scene.environment = t;
+})();
+
+const camera = new THREE.PerspectiveCamera(26, W / H, 0.1, 200);
+
+/* 바닥 */
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 12),
+  new THREE.MeshStandardMaterial({ color: 0xefe4d6, roughness: 0.95 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+/* 세울 피규어 목록 */
+const LIST = (new URLSearchParams(location.search).get("list") || "chairman,raphael,sudaeng,mother,brother,pally,haq,cue,buoy,keyring")
+  .split(",").filter(Boolean);
+const ROW = +(new URLSearchParams(location.search).get("row") || 10);
+const GAPQ = +(new URLSearchParams(location.search).get("gap") || 0);
+const GAP = GAPQ || 1.17;
+const H_ = 2.3;
+
+const made = [];
+function layout() {
+  LIST.forEach((type, i) => {
+    const inst = +type.replace(/[^0-9]/g, "") || 0;
+    const base = type.replace(/[0-9]+$/, "");
+    const g = buildArtToy(base, { h: H_, inst: inst || undefined, badgeTint: "#f1d69a" });
+    const col = i % ROW, row = Math.floor(i / ROW);
+    g.position.set((col - (ROW - 1) / 2) * GAP, 0, row * 2.0);
+    g.rotation.y = 0;
+    scene.add(g);
+    made.push(g);
+  });
+}
+layout();
+
+/* 화면에 맞게 카메라 자동 배치 */
+(function fit() {
+  const rows = Math.ceil(LIST.length / ROW);
+  const depth = (rows - 1) * 2.0;
+  const halfW = (ROW * GAP) / 2 + 0.55;
+  const halfH = (depth + H_ * 1.18) / 2 + 0.15;
+  const t = Math.tan((camera.fov * Math.PI) / 360);
+  const distW = halfW / (t * camera.aspect);
+  const distH = halfH / t;
+  const dist = Math.max(distW, distH) * 1.06;
+  camera.position.set(0, H_ * 0.62, dist);
+  camera.lookAt(0, H_ * 0.56 - depth / 2, 0);
+  camera.updateProjectionMatrix();
+})();
+
+/* 라벨 */
+function labels() {
+  const el = document.createElement("div");
+  el.style.cssText = "position:absolute;inset:0;pointer-events:none;font:600 12px system-ui;color:#7a6a58";
+  document.body.appendChild(el);
+  const v = new THREE.Vector3();
+  LIST.forEach((type, i) => {
+    const col = i % ROW, row = Math.floor(i / ROW);
+    const x = (col - (ROW - 1) / 2) * GAP, z = row * 2.0;
+    v.set(x, -0.02, z).project(camera);
+    const d = document.createElement("div");
+    d.textContent = type;
+    d.style.cssText = `position:absolute;transform:translate(-50%,0);left:${(v.x * 0.5 + 0.5) * W}px;top:${(-v.y * 0.5 + 0.5) * H}px`;
+    el.appendChild(d);
+  });
+}
+labels();
+
+let n = 0;
+renderer.setAnimationLoop(() => {
+  n++;
+  made.forEach((g, i) => { g.rotation.y = Math.sin(n * 0.01 + i) * 0.06; });
+  renderer.render(scene, camera);
+  if (n === 8) window.__ready = true;
+});
+
+window.__stop = () => {
+  renderer.setAnimationLoop(null);
+  renderer.render(scene, camera);
+};
+
+window.__figs = { made, scene, renderer, camera };
+window.__stats = () => {
+  const box = new THREE.Box3();
+  made.forEach((g) => box.expandByObject(g));
+  return {
+    calls: renderer.info.render.calls,
+    tris: renderer.info.render.triangles,
+    chars: made.length,
+    box: { min: box.min.toArray().map((v) => +v.toFixed(2)), max: box.max.toArray().map((v) => +v.toFixed(2)) },
+    cam: camera.position.toArray().map((v) => +v.toFixed(2)),
+    fov: camera.fov, aspect: +camera.aspect.toFixed(2),
+  };
+};
+</script>
+</body>
+</html>
