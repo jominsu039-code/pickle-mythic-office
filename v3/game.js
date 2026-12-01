@@ -34,10 +34,10 @@ const RANKS = {
 
 /* ─────────────────────────────────────────── 행성 & 시설 (로컬 좌표) */
 const PLANETS = {
-  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0xb08a3e, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
-  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x2b3f63, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
-  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x5a3350, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2e2a56, pos: new THREE.Vector3(2, 15, -68),     r: 21 },
+  sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x7a5c24, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
+  knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x24304a, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
+  art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x46284a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x262348, pos: new THREE.Vector3(2, 15, -68),     r: 21 },
 };
 
 const FACILITIES = {
@@ -256,10 +256,54 @@ scene.add(rim);
   }
 })();
 
+/* 부유하는 별가루 */
+(function dust() {
+  const N = 460, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = rand(-150, 150);
+    pos[i * 3 + 1] = rand(-24, 76);
+    pos[i * 3 + 2] = rand(-170, 70);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ color: 0xffe6b0, size: 0.42, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  scene.add(new THREE.Points(g, m));
+})();
+
 /* 재질 */
+function groundTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const x = c.getContext("2d");
+  x.fillStyle = "#1b1630"; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) {
+    const g = 120 + Math.random() * 110;
+    x.fillStyle = `rgba(${g + 40},${g + 10},${g - 30},${0.04 + Math.random() * 0.16})`;
+    x.beginPath(); x.arc(Math.random() * 512, Math.random() * 512, Math.random() * 2.4, 0, 7); x.fill();
+  }
+  x.strokeStyle = "rgba(226,190,108,.20)"; x.lineWidth = 2;
+  for (let i = 0; i <= 8; i++) {
+    const p = i * 64;
+    x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 512); x.stroke();
+    x.beginPath(); x.moveTo(0, p); x.lineTo(512, p); x.stroke();
+  }
+  x.strokeStyle = "rgba(246,224,171,.10)"; x.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const p = i * 64 + 32;
+    x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 512); x.stroke();
+    x.beginPath(); x.moveTo(0, p); x.lineTo(512, p); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(7, 7);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+const GROUND_TEX = groundTexture();
+
 const M = {
   rock: new THREE.MeshStandardMaterial({ color: 0x2b2f45, roughness: 0.95, metalness: 0.05 }),
-  under: new THREE.MeshStandardMaterial({ color: 0x161a29, roughness: 1, metalness: 0.04, flatShading: true }),
+  under: new THREE.MeshStandardMaterial({ color: 0x141826, roughness: 1, metalness: 0.06, flatShading: true }),
   gold: new THREE.MeshStandardMaterial({ color: 0xd9ae5f, roughness: 0.28, metalness: 0.95, emissive: 0x4a3208, emissiveIntensity: 0.6 }),
   goldDim: new THREE.MeshStandardMaterial({ color: 0x9a7838, roughness: 0.5, metalness: 0.8, emissive: 0x2a1d05, emissiveIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0.1 }),
@@ -274,10 +318,17 @@ function buildPlanet(key_, def) {
   const g = new THREE.Group();
   g.position.copy(def.pos);
 
-  const topMat = new THREE.MeshStandardMaterial({ color: def.ground, roughness: 0.92, metalness: 0.12, emissive: new THREE.Color(def.color).multiplyScalar(0.08) });
+  const topMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX, color: def.ground, roughness: 0.9, metalness: 0.22, emissive: new THREE.Color(def.color).multiplyScalar(0.06) });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r * 0.94, 2.2, 72, 1), topMat);
   top.position.y = -1.1;
   g.add(top);
+
+  // 금빛 상감 링 (행성마다 2겹)
+  for (const rr of [0.52, 0.78]) {
+    const inlay = new THREE.Mesh(new THREE.RingGeometry(def.r * rr, def.r * rr + 0.35, 90), new THREE.MeshStandardMaterial({ color: 0xe2be6c, emissive: 0x8a6520, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.85, side: THREE.DoubleSide }));
+    inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.03;
+    g.add(inlay);
+  }
 
   const under = new THREE.Mesh(new THREE.ConeGeometry(def.r * 0.94, def.r * 1.25, 48, 3, true), M.under);
   under.rotation.x = Math.PI;
@@ -296,6 +347,19 @@ function buildPlanet(key_, def) {
   const halo = new THREE.Mesh(new THREE.CircleGeometry(def.r * 0.99, 64), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02;
   g.add(halo);
+
+  // 테두리 난간 + 기둥
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(def.r * 0.93, 0.12, 6, 96), M.goldDim);
+  rail.rotation.x = Math.PI / 2; rail.position.y = 1.2; g.add(rail);
+  const nP = 10;
+  for (let i = 0; i < nP; i++) {
+    const a = (i / nP) * Math.PI * 2 + 0.2;
+    const px = Math.cos(a) * def.r * 0.93, pz = Math.sin(a) * def.r * 0.93;
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.2, 6), M.goldDim);
+    pil.position.set(px, 0.6, pz); g.add(pil);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), glow(def.color, 2.2));
+    tip.position.set(px, 1.4, pz); g.add(tip);
+  }
 
   scene.add(g);
   planetObjs.set(key_, g);
@@ -665,7 +729,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 
-const cam = { yaw: 0.12, pitch: 0.52, dist: 30, tx: 0, ty: 0, tz: 0 };
+const cam = { yaw: 0.12, pitch: 0.62, dist: 52, tx: 0, ty: 0, tz: 0 };
 const camTarget = new THREE.Vector3();
 
 let drag = null;
@@ -691,7 +755,7 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("pointercancel", () => { drag = null; });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  cam.dist = clamp(cam.dist + e.deltaY * 0.03, 12, 78);
+  cam.dist = clamp(cam.dist + e.deltaY * 0.045, 16, 110);
 }, { passive: false });
 
 // 핀치 줌
@@ -704,7 +768,7 @@ canvas.addEventListener("touchstart", (e) => {
 canvas.addEventListener("touchmove", (e) => {
   if (e.touches.length === 2 && pinch) {
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    cam.dist = clamp(cam.dist * (pinch / d), 12, 78);
+    cam.dist = clamp(cam.dist * (pinch / d), 16, 110);
     pinch = d;
   }
 }, { passive: true });
