@@ -784,26 +784,36 @@ const cam = { yaw: 0.12, pitch: 0.62, dist: 52, tx: 0, ty: 0, tz: 0 };
 const camTarget = new THREE.Vector3();
 
 let drag = null;
+let lastDown = null, movedFar = false;
+const __dbg = { pd: 0, pu: 0, clicks: 0, picks: 0, hits: 0 };
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
+  __dbg.pd++;
+  lastDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+  movedFar = false;
   drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, t: performance.now(), sx: e.clientX, sy: e.clientY };
-  canvas.setPointerCapture?.(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* noop */ }
 });
 canvas.addEventListener("pointermove", (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
+  if (drag.moved > 8) movedFar = true;
   drag.x = e.clientX; drag.y = e.clientY;
   cam.yaw -= dx * 0.0055;
   cam.pitch = clamp(cam.pitch + dy * 0.004, 0.12, 1.28);
 });
 canvas.addEventListener("pointerup", (e) => {
-  if (!drag) return;
-  const wasTap = drag.moved < 8 && performance.now() - drag.t < 420;
-  drag = null;
-  if (wasTap) pickAt(e.clientX, e.clientY);
+  __dbg.pu++;
+  if (drag && e.pointerId === drag.id) drag = null;
 });
 canvas.addEventListener("pointercancel", () => { drag = null; });
+canvas.addEventListener("click", (e) => {
+  __dbg.clicks++;
+  if (movedFar) return;
+  if (lastDown && performance.now() - lastDown.t > 900) return;
+  pickAt(e.clientX, e.clientY);
+});
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   cam.dist = clamp(cam.dist + e.deltaY * 0.045, 16, 110);
@@ -1046,13 +1056,14 @@ function updateOverlays() {
 /* ─────────────────────────────────────────── 상호작용 */
 const ray = new THREE.Raycaster();
 function pickAt(x, y) {
+  __dbg.picks++;
   const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const sprites = [...chars.values()].filter((c) => !c.isPlayer).map((c) => c.sprite);
   const hit = ray.intersectObjects(sprites, false)[0];
   if (hit) {
     const rec = [...chars.values()].find((c) => c.sprite === hit.object);
-    if (rec) { selectAgent(rec.def.id, true); return; }
+    if (rec) { __dbg.hits++; selectAgent(rec.def.id, true); return; }
   }
   closeTalkCard();
 }
@@ -1348,7 +1359,7 @@ boot();
 
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
-  chars, S, camera, renderer,
+  chars, S, camera, renderer, dbg: __dbg,
   stats: () => ({
     chars: chars.size,
     planets: planetObjs.size,
