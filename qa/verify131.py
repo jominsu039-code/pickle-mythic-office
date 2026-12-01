@@ -41,7 +41,7 @@ try:
         b = p.chromium.launch(executable_path=CHROME, headless=True,
                               args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
                                     "--enable-unsafe-swiftshader", "--disable-gpu-sandbox", "--renderer-process-limit=1"])
-        ctx = b.new_context(viewport={"width": 780, "height": 360}, device_scale_factor=2,
+        ctx = b.new_context(viewport={"width": 780, "height": 360}, device_scale_factor=1,
                             is_mobile=True, has_touch=True, locale="ko-KR", user_agent=UA)
         pg = ctx.new_page()
         pg.goto(f"http://127.0.0.1:{PORT}/index.html?v=131&t={int(time.time())}", wait_until="load")
@@ -68,7 +68,7 @@ try:
         print("   말풍선↔상단HUD 겹친 넓이:", int(overlap), "px²")
         pg.evaluate("() => window.__sanctum.stop()")
         time.sleep(0.7)
-        pg.screenshot(path=str(OUT / "v131_normal.png"))
+        pg.screenshot(path=str(OUT / "v131_normal.png"), timeout=180000)
         print("   FILE", OUT / "v131_normal.png", "밝기/밝은픽셀%", lum(OUT / "v131_normal.png"))
 
         # ② 컨텍스트 소실
@@ -81,7 +81,7 @@ try:
             banner: document.getElementById('diag').hidden ? '' : document.getElementById('diag').querySelector('.dmsg').textContent,
             canvasOpacity: getComputedStyle(document.querySelector('#scene')).opacity })""")
         print("② 컨텍스트 소실:", json.dumps(lost, ensure_ascii=False)[:300])
-        pg.screenshot(path=str(OUT / "v131_ctxlost.png"))
+        pg.screenshot(path=str(OUT / "v131_ctxlost.png"), timeout=180000)
 
         # ③ 후처리만 검게 깨진 상황 → 자동 강등 복구
         pg2 = ctx.new_page()
@@ -100,7 +100,7 @@ try:
         print("③ 자동 복구 추적:", json.dumps(trace[-4:], ensure_ascii=False)[:400])
         pg2.evaluate("() => window.__sanctum.stop()")
         time.sleep(0.7)
-        pg2.screenshot(path=str(OUT / "v131_recovered.png"))
+        pg2.screenshot(path=str(OUT / "v131_recovered.png"), timeout=180000)
         print("   FILE", OUT / "v131_recovered.png", "밝기/밝은픽셀%", lum(OUT / "v131_recovered.png"))
         b.close()
 finally:
