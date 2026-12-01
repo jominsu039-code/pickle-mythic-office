@@ -828,9 +828,13 @@ function buildFacilities() {
       base.add(plazaEdge);
 
       const worldPos = new THREE.Vector3(planet.pos.x + f.x, planet.pos.y, planet.pos.z + f.z);
+      // 제단은 지름 4.3의 원형 단이라 그 위(안)에 서면 피규어가 단에 파묻힌다.
+      // 제단만은 단 바깥 링에 자리를 잡아 바닥(판석) 위에 서게 한다.
+      const spotR = f.kind === "altar" ? Math.max(5.6, Math.min(spotRadius - 1.2, 6.4)) : Math.min(spotRadius - 1.2, 4.2);
+      const spotJitter = f.kind === "altar" ? 0.5 : 0.8;
       facilityWorld.set(`${pid}:${f.id}`, {
         pos: worldPos,
-        spots: spotsAround(f.x, f.z, Math.min(spotRadius - 1.2, 4.2), 4, 0.8).map(([x, z]) => new THREE.Vector3(planet.pos.x + x, planet.pos.y, planet.pos.z + z)),
+        spots: spotsAround(f.x, f.z, spotR, 4, spotJitter).map(([x, z]) => new THREE.Vector3(planet.pos.x + x, planet.pos.y, planet.pos.z + z)),
         obj: base,
       });
     }
