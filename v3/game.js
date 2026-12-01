@@ -762,9 +762,7 @@ function buildPlanet(key_, def) {
   }
 
   /* 행성 중심광 (따뜻한 반사) */
-  const pl = new THREE.PointLight(def.color, 12, def.r * 2.4, 2);
-  pl.position.set(0, 8, 0);
-  g.add(pl);
+
 
   scene.add(g);
   planetObjs.set(key_, g);
@@ -1327,6 +1325,7 @@ function buildFigure(art, id) {
   torso.position.y = 0.99;
   torso.castShadow = true;
   root.add(torso);
+  torso.userData.dyn = true;
   parts.torso = torso;
 
   /* 어깨 장식 */
@@ -1360,6 +1359,7 @@ function buildFigure(art, id) {
     const cape = new THREE.Mesh(new THREE.LatheGeometry(capePts, 16, Math.PI * 0.15, Math.PI * 0.7), matCloak);
     cape.position.set(0, 0.62, -0.03);
     cape.castShadow = true;
+    cape.userData.dyn = true;
     root.add(cape);
     parts.cape = cape;
   }
@@ -1373,6 +1373,7 @@ function buildFigure(art, id) {
   head.scale.set(0.94, 1.06, 0.96);
   head.castShadow = true;
   root.add(head);
+  head.userData.dyn = true;
   parts.head = head;
 
   /* 머리카락 */
@@ -1534,6 +1535,33 @@ function buildFigure(art, id) {
     key.rotation.z = 0.5;
     root.add(key);
   }
+
+  /* 정적 파트를 재질별로 병합 (드로우콜 절감) */
+  (function bakeFigure() {
+    const buckets = new Map();
+    const picked = [];
+    for (const ch of [...root.children]) {
+      if (!ch.isMesh || ch.userData.dyn) continue;
+      const key = ch.material.uuid;
+      if (!buckets.has(key)) buckets.set(key, { mat: ch.material, geos: [], cast: false });
+      const b = buckets.get(key);
+      const g = ch.geometry.clone();
+      g.applyMatrix4(ch.matrix);
+      b.geos.push(g.index ? g.toNonIndexed() : g);
+      b.cast = b.cast || ch.castShadow;
+      picked.push(ch);
+    }
+    const made = [];
+    for (const { mat, geos, cast } of buckets.values()) {
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) return;
+      const m = new THREE.Mesh(merged, mat);
+      m.castShadow = cast;
+      made.push(m);
+    }
+    for (const ch of picked) root.remove(ch);
+    for (const m of made) root.add(m);
+  })();
 
   root.userData.agentId = id;
   root.userData.parts = parts;
