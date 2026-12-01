@@ -656,22 +656,50 @@ function buildPlanet(key_, def) {
   cliff.receiveShadow = true;
   g.add(cliff);
 
-  /* 하부 부유 암반 (불규칙) */
-  const underGeo = new THREE.IcosahedronGeometry(def.r * 0.94, 4);
-  const pos = underGeo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n = noise3(v.x * 0.09 + def.r, v.y * 0.09, v.z * 0.09);
-    const k = 1 + n * 0.16;
-    v.multiplyScalar(k);
-    pos.setXYZ(i, v.x, v.y * 1.05, v.z);
+  /* 하부 — 결정질 절벽 + 매달린 수정 + 발광 코어 */
+  const lathePts = [];
+  const LY = 9;
+  for (let i = 0; i <= LY; i++) {
+    const tt = i / LY;
+    const rad = def.r * (0.985 - 0.9 * Math.pow(tt, 1.18)) * (1 + (i % 2 ? 0.05 : -0.03));
+    lathePts.push(new THREE.Vector2(Math.max(0.5, rad), -2.0 - tt * def.r * 1.02));
+  }
+  const underGeo = new THREE.LatheGeometry(lathePts, 30);
+  const up = underGeo.attributes.position;
+  const vv = new THREE.Vector3();
+  for (let i = 0; i < up.count; i++) {
+    vv.fromBufferAttribute(up, i);
+    const n = noise3(vv.x * 0.14 + def.r, vv.y * 0.14, vv.z * 0.14);
+    vv.x *= 1 + n * 0.09; vv.z *= 1 + n * 0.09;
+    up.setXYZ(i, vv.x, vv.y, vv.z);
   }
   underGeo.computeVertexNormals();
-  const under = new THREE.Mesh(underGeo, M.under);
-  under.position.y = -2.6 - def.r * 0.62;
-  under.scale.set(1, 0.92, 1);
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: 0x4a4478, roughness: 0.3, metalness: 0.35, flatShading: true,
+    emissive: new THREE.Color(def.color).multiplyScalar(0.16), emissiveIntensity: 1.0,
+    envMapIntensity: 1.2, side: THREE.DoubleSide,
+  });
+  const under = new THREE.Mesh(underGeo, crystalMat);
   g.add(under);
+
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + Math.random();
+    const rr = def.r * (0.3 + Math.random() * 0.35);
+    const hh = 2 + Math.random() * 4;
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.5 + Math.random() * 0.5, hh, 5), crystalMat);
+    shard.position.set(Math.cos(a) * rr, -3 - def.r * (0.3 + Math.random() * 0.45), Math.sin(a) * rr);
+    shard.rotation.set(Math.PI + rand(-0.2, 0.2), Math.random() * 3, rand(-0.2, 0.2));
+    g.add(shard);
+  }
+
+  const core = new THREE.Mesh(new THREE.SphereGeometry(def.r * 0.3, 22, 16),
+    new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  core.position.y = -3 - def.r * 0.78;
+  g.add(core);
+  const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(def.r * 0.5, 20, 14),
+    new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  coreGlow.position.copy(core.position);
+  g.add(coreGlow);
 
   /* 금빛 상감 링 */
   for (const rr of [0.3, 0.55, 0.8]) {
