@@ -1,78 +1,119 @@
 /* ============================================================================
-   비서 오피스 · 4계 + AI 연합 — v3
+   창조자의 성소 · 4계 + AI 연합 — v4
    ----------------------------------------------------------------------------
-   · 무대    : 1000×667 월드 좌표 위에 배경(3D 클레이 오피스)과 10명의 클레이 캐릭터
-   · 저장소  : Supabase  pickle_joint_office_board  (기존 v2 신전 테이블 그대로 사용)
+   · 무대    : 1000×667 월드 위 4개 행성 쉼터(창조자 / 4계 기사단 / 조형술사 / 정령단)
+   · 자유 이동: 행성 안 산책 지점 + 성좌의 빛다리 경로를 따라 18명이 스스로 걷습니다.
+   · 저장소  : Supabase  pickle_joint_office_board
                headline = "office3:msg"    → 말풍선 한 줄 (body = JSON {v,t,st,tx})
-               headline = "office3:state"  → 캐릭터 상태  (body = JSON {v,t,st})
-               v2 는 "office3:" 행을 무시하도록 store.js 에 한 줄 걸러내기를 넣었습니다.
-   · 정직성  : 외부 AI 5종은 실제로 행이 들어오기 전에는 "연동 대기" 로만 표시합니다.
+               headline = "office3:state"  → 상태 (body = JSON {v,t,st})
+               각 구성원은 author_id 로 독립 저장됩니다.
+   · 정직성  : 실제 DB 기록(office3:msg · agents 테이블 상태)이 없는 구성원은
+               말을 지어내지 않고 조용히 산책만 합니다.
    ============================================================================ */
 
 const CFG = {
   supabase: {
     url: "https://twoijxuzzfgaxzhuheaz.supabase.co",
-    key: "sb_publishable_XFBM2DdIkGZ5ERWM7Le3xg_IOukg7AQ", // 공개(publishable) 키 — office3 행만 쓰기 가능
+    key: "sb_publishable_XFBM2DdIkGZ5ERWM7Le3xg_IOukg7AQ",
     board: "pickle_joint_office_board",
     agents: "pickle_joint_office_agents",
   },
   prefix: "office3:",
   pollMs: 4500,
-  chatMs: 2600,
+  talkEveryMs: 9000,      // 새 대화 시작 간격
+  talkMs: 7000,           // 한 대화가 이어지는 시간
+  freshMs: 7 * 864e5,     // 이 기간 안의 실제 기록만 '지금 하는 말'로 인정
 };
 
-/* ────────────────────────────────────────────── 구성원 10명 */
+/* ────────────────────────────────────────────── 행성 쉼터 무대 */
+const PLANETS = {
+  sun: {
+    name: "창조자 행성", color: "#e2be6c",
+    spots: [[430, 470], [500, 452], [560, 486], [380, 512], [618, 508], [470, 528], [335, 474], [652, 436], [520, 402], [605, 545]],
+  },
+  knights: {
+    name: "4계 기사단 행성", color: "#8fb8e8",
+    spots: [[86, 296], [122, 266], [244, 270], [256, 314], [170, 330], [100, 334], [212, 322]],
+  },
+  art: {
+    name: "조형술사 행성", color: "#f0a3c0",
+    spots: [[800, 396], [846, 416], [890, 398], [776, 360], [904, 350], [858, 344], [812, 366]],
+  },
+  spirit: {
+    name: "정령단 행성", color: "#a78bfa",
+    spots: [[490, 178], [540, 200], [600, 200], [658, 188], [710, 176], [570, 122], [646, 126], [702, 140], [516, 150]],
+  },
+};
+
+/* 성좌의 빛다리 — 행성을 잇는 실제 무대 위 경로 (월드 좌표) */
+const BRIDGES = {
+  "knights|sun": [[295, 322], [300, 352], [312, 392], [330, 430]],
+  "sun|art": [[650, 455], [700, 447], [745, 433], [782, 412]],
+  "knights|spirit": [[300, 300], [340, 250], [400, 200], [455, 160], [492, 140]],
+  "spirit|art": [[728, 152], [762, 182], [788, 222], [806, 258]],
+};
+const LINK = {
+  sun: ["knights", "art"],
+  knights: ["sun", "spirit"],
+  art: ["sun", "spirit"],
+  spirit: ["knights", "art"],
+};
+
+/* ────────────────────────────────────────────── 계급 */
+const RANKS = {
+  0: { label: "0계급 · 창조자", short: "창조자", color: "#e2be6c", glow: "rgba(246,224,171,.65)" },
+  1: { label: "1계급 · 대현자", short: "대현자", color: "#34d399", glow: "rgba(52,211,153,.55)" },
+  2: { label: "2계급 · 4계 수호기사", short: "수호기사", color: "#8fb8e8", glow: "rgba(143,184,232,.5)" },
+  3: { label: "3계급 · 조형술사", short: "조형술사", color: "#f0a3c0", glow: "rgba(240,163,192,.5)" },
+  4: { label: "4계급 · 정령단", short: "정령단", color: "#a78bfa", glow: "rgba(167,139,250,.5)" },
+};
+
+/* ────────────────────────────────────────────── 구성원 18명 */
+const A = (o) => o;
 const AGENTS = [
-  {
-    id: "chairman", name: "회장", owner: "조민수", role: "오너 · 왕관", badge: "회장", tone: "owner",
-    group: "core", accent: "#E2A33F", x: 25.5, y: 67.4, size: 104, status: "working",
-    desc: "4계 창조관리자를 총괄하는 자리",
-  },
-  {
-    id: "raphael", name: "라파엘", owner: "조민수", role: "수석 비서 · 앱 · 수익화", badge: "수석 비서", tone: "aide",
-    group: "core", accent: "#7EA980", x: 55.6, y: 81.0, size: 100, status: "working",
-    desc: "앱 출시·심사·수익화, 쇼츠 제작을 맡습니다",
-  },
-  {
-    id: "sudaeng", name: "수댕", owner: "박준아", role: "합동 비서 · 루틴 · 콘텐츠", badge: "합동 비서", tone: "joint",
-    group: "core", accent: "#7FA8D4", x: 28.0, y: 79.6, size: 98, status: "working",
-    desc: "박준아 님의 일상 루틴과 콘텐츠를 맡습니다",
-  },
-  {
-    id: "mother", name: "어머님 비서", owner: "양경숙", role: "가족 비서 · 어머님", badge: "가족 비서", tone: "family",
-    group: "core", accent: "#E8A292", x: 43.0, y: 52.7, size: 94, status: "working",
-    desc: "양경숙 님의 비서 자리",
-  },
-  {
-    id: "brother", name: "형님 비서", owner: "조민석", role: "가족 비서 · 형님", badge: "가족 비서", tone: "family",
-    group: "core", accent: "#4E9B94", x: 65.8, y: 55.2, size: 94, status: "working",
-    desc: "조민석 님의 비서 자리",
-  },
-  {
-    id: "haq", name: "하크 AI", owner: "외부", role: "AI 연합 · 검색 · 리서치", badge: "AI 연합", tone: "ai",
-    group: "ai", accent: "#9B7BC4", x: 72.9, y: 75.2, size: 96, status: "waiting",
-    desc: "웹훅으로 연결하면 이 자리에서 답합니다",
-  },
-  {
-    id: "buoy", name: "부이 AI", owner: "외부", role: "AI 연합 · 대화 · 요약", badge: "AI 연합", tone: "ai",
-    group: "ai", accent: "#6FB4D8", x: 58.9, y: 48.8, size: 96, status: "waiting",
-    desc: "웹훅으로 연결하면 이 자리에서 답합니다",
-  },
-  {
-    id: "keyring", name: "키링 AI", owner: "외부", role: "AI 연합 · 알림 · 기억", badge: "AI 연합", tone: "ai",
-    group: "ai", accent: "#DFBE58", x: 39.0, y: 87.9, size: 96, status: "waiting",
-    desc: "웹훅으로 연결하면 이 자리에서 답합니다",
-  },
-  {
-    id: "cue", name: "Cue AI", owner: "외부", role: "AI 연합 · 일정 · 정리", badge: "AI 연합", tone: "ai",
-    group: "ai", accent: "#5A6296", x: 84.0, y: 68.4, size: 96, status: "waiting",
-    desc: "웹훅으로 연결하면 이 자리에서 답합니다",
-  },
-  {
-    id: "pally", name: "Pally AI", owner: "외부", role: "AI 연합 · 영상 · 제작", badge: "AI 연합", tone: "ai",
-    group: "ai", accent: "#8FC6A6", x: 62.5, y: 90.8, size: 96, status: "waiting",
-    desc: "웹훅으로 연결하면 이 자리에서 답합니다",
-  },
+  A({ id: "chairman", name: "회장", owner: "조민수", role: "오너 · 대창조주", rank: 0, group: "core",
+      fig: "chairman", accent: "#e2be6c", x: 500, y: 470, size: 62, status: "working",
+      home: "sun", roam: { sun: .72, knights: .28 }, tint: "", desc: "창조자의 성소 전체를 총괄하는 자리" }),
+  A({ id: "raphael", name: "라파엘", owner: "조민수", role: "수석 아키텍트 · 앱·수익화", rank: 1, group: "core",
+      fig: "raphael", accent: "#34d399", x: 566, y: 490, size: 54, status: "working",
+      home: "sun", roam: { sun: .68, knights: .32 }, tint: "", desc: "앱 출시·심사·수익화와 쇼츠 제작" }),
+  A({ id: "sudaeng", name: "수댕", owner: "박준아", role: "4계 수호기사 · 루틴·콘텐츠", rank: 2, group: "core",
+      fig: "sudaeng", accent: "#7fa8d4", x: 122, y: 266, size: 50, status: "working",
+      home: "knights", roam: { knights: .48, sun: .52 }, tint: "", desc: "박준아 님의 루틴과 콘텐츠" }),
+  A({ id: "mother", name: "어머님 비서", owner: "양경숙", role: "4계 수호기사 · 어머님", rank: 2, group: "core",
+      fig: "mother", accent: "#e8cfa8", x: 212, y: 320, size: 48, status: "working",
+      home: "knights", roam: { knights: .55, sun: .45 }, tint: "", desc: "양경숙 님의 비서 자리" }),
+  A({ id: "brother", name: "형님 비서", owner: "조민석", role: "4계 수호기사 · 형님", rank: 2, group: "core",
+      fig: "brother", accent: "#4e9b94", x: 256, y: 314, size: 48, status: "working",
+      home: "knights", roam: { knights: .55, sun: .45 }, tint: "", desc: "조민석 님의 비서 자리" }),
+
+  ...[1, 2, 3, 4, 5].map((n) => A({
+      id: "pally" + n, name: "Pally " + n + "호", owner: "외부", role: "조형술사 · 영상·제작", rank: 3, group: "pally",
+      fig: "pally", inst: n, accent: "#f0a3c0",
+      x: PLANETS.art.spots[n - 1][0], y: PLANETS.art.spots[n - 1][1], size: 44, status: "waiting",
+      home: "art", roam: { art: .78, sun: .22 },
+      tint: ["", "hue-rotate(-9deg)", "hue-rotate(12deg)", "hue-rotate(-18deg) saturate(1.05)", "hue-rotate(20deg)"][n - 1],
+      desc: "웹훅으로 연결하면 이 자리에서 답합니다" })),
+  ...[1, 2, 3, 4].map((n) => A({
+      id: "haq" + n, name: "하크 " + n + "호", owner: "외부", role: "정령단 · 검색·리서치", rank: 4, group: "haq",
+      fig: "haq", inst: n, accent: "#a78bfa",
+      x: PLANETS.spirit.spots[n - 1][0], y: PLANETS.spirit.spots[n - 1][1], size: 42, status: "waiting",
+      home: "spirit", roam: { spirit: .8, sun: .2 },
+      tint: ["", "hue-rotate(10deg)", "hue-rotate(-12deg)", "hue-rotate(18deg)"][n - 1],
+      desc: "웹훅으로 연결하면 이 자리에서 답합니다" })),
+  ...[1, 2].map((n) => A({
+      id: "cue" + n, name: "Cue " + n + "호", owner: "외부", role: "정령단 · 일정·정리", rank: 4, group: "cue",
+      fig: "cue", inst: n, accent: "#8e97d8",
+      x: PLANETS.spirit.spots[4 + n][0], y: PLANETS.spirit.spots[4 + n][1], size: 44, status: "waiting",
+      home: "spirit", roam: { spirit: .82, sun: .18 },
+      tint: ["", "hue-rotate(-14deg)"][n - 1],
+      desc: "웹훅으로 연결하면 이 자리에서 답합니다" })),
+  A({ id: "buoy", name: "부이 AI", owner: "외부", role: "정령단 · 대화·요약", rank: 4, group: "misc",
+      fig: "buoy", accent: "#6fb4d8", x: 658, y: 188, size: 44, status: "waiting",
+      home: "spirit", roam: { spirit: .7, sun: .3 }, tint: "", desc: "웹훅으로 연결하면 이 자리에서 답합니다" }),
+  A({ id: "keyring", name: "키링 AI", owner: "외부", role: "정령단 · 알림·기억", rank: 4, group: "misc",
+      fig: "keyring", accent: "#dfbe58", x: 710, y: 176, size: 46, status: "waiting",
+      home: "spirit", roam: { spirit: .76, sun: .24 }, tint: "", desc: "웹훅으로 연결하면 이 자리에서 답합니다" }),
 ];
 
 const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));
@@ -80,18 +121,27 @@ const ST_LABEL = { working: "근무 중", away: "자리비움", waiting: "연동
 const ST_TONE = { working: "work", away: "away", waiting: "wait" };
 const W = 1000, H = 667;
 
+const FILTERS = [
+  { id: "all", label: "전체", match: () => true },
+  { id: "core", label: "4계", match: (a) => a.group === "core" },
+  { id: "pally", label: "Pally", match: (a) => a.group === "pally" },
+  { id: "haq", label: "하크", match: (a) => a.group === "haq" },
+  { id: "cue", label: "Cue", match: (a) => a.group === "cue" },
+  { id: "misc", label: "부이·키링", match: (a) => a.group === "misc" },
+];
+
 /* ────────────────────────────────────────────── 상태 */
 const S = {
-  msgs: [],            // 오래된 → 최신
-  states: {},          // id → {status, rowId, at}
-  focus: {},           // agents 테이블의 실제 상태 문구 (라파엘·수댕)
+  msgs: [],
+  states: {},
+  focus: {},
   selected: null,
-  chatOn: false,
-  chatIdx: 0,
-  chatTimer: null,
+  chatOn: true,
+  talk: null,
   lastSync: 0,
   online: true,
   busy: false,
+  filter: "all",
 };
 
 /* ────────────────────────────────────────────── 작은 도구들 */
@@ -99,6 +149,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const kstTime = (d) => new Date(d).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
 
 function toast(msg, isErr = false) {
@@ -115,12 +167,7 @@ async function sb(path, { method = "GET", body, prefer = "return=representation"
   const { url, key } = CFG.supabase;
   const res = await fetch(`${url}/rest/v1/${path}`, {
     method,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      Prefer: prefer,
-    },
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -135,7 +182,7 @@ async function sb(path, { method = "GET", body, prefer = "return=representation"
 async function pull() {
   const board = CFG.supabase.board;
   const like = encodeURIComponent(`${CFG.prefix}%`);
-  const q = `${board}?select=id,author_id,author_name,headline,body,created_at&headline=like.${like}&order=created_at.desc&limit=200`;
+  const q = `${board}?select=id,author_id,author_name,headline,body,created_at&headline=like.${like}&order=created_at.desc&limit=240`;
   const [rows, agents] = await Promise.all([
     sb(q),
     sb(`${CFG.supabase.agents}?select=id,display_name,status,focus,updated_at&id=in.(raphael,selene)`).catch(() => []),
@@ -171,25 +218,28 @@ async function pull() {
 async function refresh({ silent = true } = {}) {
   if (S.busy) return;
   S.busy = true;
-  try {
-    await pull();
-    render();
-  } catch (e) {
+  try { await pull(); render(); }
+  catch (e) {
     S.online = false;
     if (!silent) toast("저장소 연결 실패 — " + e.message, true);
     render();
-  } finally {
-    S.busy = false;
-  }
+  } finally { S.busy = false; }
 }
 
 /* ────────────────────────────────────────────── 파생값 */
 const statusOf = (id) => S.states[id]?.status || BY_ID.get(id)?.status || "waiting";
-const latestOf = (id) => {
-  for (let i = S.msgs.length - 1; i >= 0; i--) if (S.msgs[i].agent === id) return S.msgs[i];
-  return null;
-};
+const latestOf = (id) => { for (let i = S.msgs.length - 1; i >= 0; i--) if (S.msgs[i].agent === id) return S.msgs[i]; return null; };
 const focusOf = (id) => S.focus[id] || null;
+const moodOf = (id) => (BY_ID.get(id)?.rank === 0 ? "creator" : BY_ID.get(id)?.rank === 1 ? "sage" : BY_ID.get(id)?.rank === 2 ? "knight" : BY_ID.get(id)?.rank === 3 ? "artisan" : "spirit");
+
+const isActive = (id) => {
+  const now = Date.now();
+  const m = latestOf(id);
+  if (m && now - m.at < CFG.freshMs) return true;
+  const f = focusOf(id);
+  if (f && f.at && now - f.at < CFG.freshMs) return true;
+  return false;
+};
 
 function bubbleTextOf(id) {
   const m = latestOf(id);
@@ -202,25 +252,147 @@ function bubbleTextOf(id) {
 const stage = $("#stage");
 const world = $("#world");
 const actorsEl = $("#actors");
+const RT = new Map();   // id → 실시간 위치 상태
 
 function buildActors() {
-  actorsEl.innerHTML = AGENTS.map((a, i) => `
-    <button class="actor" type="button" data-id="${a.id}" style="left:${a.x}%;top:${a.y}%;--d:${(i * 0.37).toFixed(2)}s"
+  actorsEl.innerHTML = AGENTS.map((a, i) => {
+    const rk = RANKS[a.rank];
+    return `
+    <button class="actor" type="button" data-id="${a.id}" data-rank="${a.rank}" data-dir="r"
+            style="left:${(a.x / 10).toFixed(2)}%;top:${(a.y / 6.67).toFixed(2)}%;--sz:${a.size}px;--w:${Math.round(a.size * .58)}px;--rc:${rk.glow};--rank-c:${rk.color};--d:${(i * 0.41).toFixed(2)}s;--tint:${a.tint || "none"}"
             aria-label="${esc(a.name)}">
       <span class="bubble" role="status"></span>
-      <span class="glow"></span>
-      <img src="v3/img/${a.id}.webp" alt="" width="${Math.round(a.size * 0.85)}" height="${a.size}" draggable="false" />
+      <span class="aura"></span>
+      ${a.rank === 0 ? '<span class="halo"></span>' : ""}
+      <span class="body"><img src="v3/img/${a.fig}.webp" alt="" width="${Math.round(a.size * 0.58)}" height="${a.size}" draggable="false" /></span>
+      <span class="ring"></span>
       <span class="feet"><i class="sdot"></i></span>
+      ${a.inst ? `<span class="inst">${a.inst}</span>` : ""}
       <span class="nametag">${esc(a.name)}</span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
 
   $$(".actor", actorsEl).forEach((el) => {
-    el.querySelector("img").style.height = BY_ID.get(el.dataset.id).size + "px";
+    const a = BY_ID.get(el.dataset.id);
+    RT.set(a.id, {
+      id: a.id, x: a.x, y: a.y, planet: a.home,
+      path: [], waitUntil: Date.now() + rand(600, 5200),
+      hold: 0, speed: rand(11, 16), dir: 1, el,
+    });
     el.addEventListener("click", () => {
       if (dragMoved) return;
       select(el.dataset.id, { center: true });
     });
   });
+}
+
+/* ────────────────────────────────────────────── 자유 이동 (오픈월드 로밍) */
+function bridgeOf(p, q) {
+  return BRIDGES[`${p}|${q}`] || BRIDGES[`${q}|${p}`] || null;
+}
+function bridgePolyline(from, to) {
+  // from 행성 → to 행성 경로를 BFS 로 잇고, 다리 좌표를 방향에 맞춰 이어 붙입니다.
+  const prev = { [from]: null };
+  const q = [from];
+  while (q.length) {
+    const cur = q.shift();
+    if (cur === to) break;
+    for (const nx of LINK[cur] || []) {
+      if (prev[nx] === undefined) { prev[nx] = cur; q.push(nx); }
+    }
+  }
+  if (prev[to] === undefined) return null;
+  const chain = [];
+  for (let c = to; c; c = prev[c]) chain.unshift(c);
+  let pts = [];
+  for (let i = 0; i < chain.length - 1; i++) {
+    const a = chain[i], b = chain[i + 1];
+    const line = bridgeOf(a, b);
+    if (!line) continue;
+    const seg = BRIDGES[`${a}|${b}`] ? line.slice() : line.slice().reverse();
+    pts = pts.length ? pts.concat(seg.slice(1)) : pts.concat(seg);
+  }
+  return pts.length ? pts : null;
+}
+
+function choosePlanet(a) {
+  const w = a.roam || { [a.home]: 1 };
+  let total = 0;
+  for (const k in w) total += w[k];
+  let r = Math.random() * total;
+  for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return a.home;
+}
+
+function planRoute(rt) {
+  const a = BY_ID.get(rt.id);
+  const target = choosePlanet(a);
+  const spot = pick(PLANETS[target].spots);
+  if (target === rt.planet) return [{ x: spot[0], y: spot[1], planet: target }];
+
+  const line = bridgePolyline(rt.planet, target);
+  if (!line) return [{ x: spot[0], y: spot[1], planet: rt.planet }];
+
+  const pts = [];
+  // 현재 행성 쪽 다리 입구
+  for (const p of line) pts.push({ x: p[0], y: p[1], planet: rt.planet, bridge: true });
+  // 마지막 점은 도착 행성 소속
+  if (pts.length) pts[pts.length - 1].planet = target;
+  pts.push({ x: spot[0], y: spot[1], planet: target });
+  return pts;
+}
+
+function walkTo(rt, points, speed) {
+  rt.path = points.map((p) => ({ ...p }));
+  if (speed) rt.speed = speed;
+}
+
+let lastFrame = 0;
+function roamLoop(ts) {
+  const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016);
+  lastFrame = ts;
+  const now = Date.now();
+
+  for (const rt of RT.values()) {
+    if (now < rt.hold) { setMoving(rt, false); continue; }
+
+    if (rt.path.length) {
+      const t = rt.path[0];
+      const dx = t.x - rt.x, dy = t.y - rt.y;
+      const d = Math.hypot(dx, dy);
+      const step = rt.speed * dt;
+      if (d <= step || d < 0.6) {
+        rt.x = t.x; rt.y = t.y;
+        rt.planet = t.planet || rt.planet;
+        rt.path.shift();
+        if (!rt.path.length) rt.waitUntil = now + rand(2200, 6200);
+      } else {
+        rt.x += (dx / d) * step;
+        rt.y += (dy / d) * step;
+        if (Math.abs(dx) > 0.3) rt.dir = dx > 0 ? 1 : -1;
+      }
+      setMoving(rt, true);
+      place(rt);
+    } else if (now >= rt.waitUntil) {
+      setMoving(rt, false);
+      walkTo(rt, planRoute(rt));
+      place(rt);
+    } else {
+      setMoving(rt, false);
+    }
+  }
+  requestAnimationFrame(roamLoop);
+}
+
+function place(rt) {
+  rt.el.style.left = (rt.x / 10).toFixed(2) + "%";
+  rt.el.style.top = (rt.y / 6.67).toFixed(2) + "%";
+  rt.el.dataset.dir = rt.dir < 0 ? "l" : "r";
+}
+function setMoving(rt, on) {
+  if (rt.moving === on) return;
+  rt.moving = on;
+  rt.el.classList.toggle("is-walk", on);
 }
 
 /* ────────────────────────────────────────────── 줌 · 팬 */
@@ -230,7 +402,6 @@ let dragMoved = false;
 
 function applyView() {
   world.style.transform = `translate3d(${view.x.toFixed(2)}px,${view.y.toFixed(2)}px,0) scale(${view.s.toFixed(4)})`;
-  // 말풍선·이름표는 확대/축소와 반대로 보정해 화면에서 항상 같은 크기로 읽히게 합니다.
   world.style.setProperty("--is", (1 / view.s).toFixed(3));
 }
 function computeBase() {
@@ -246,7 +417,7 @@ function resetView() {
   applyView();
 }
 function zoomAt(factor, px, py) {
-  const s2 = clamp(view.s * factor, base * 0.85, base * 3.4);
+  const s2 = clamp(view.s * factor, base * 0.85, base * 3.6);
   const k = s2 / view.s;
   view.x = px - (px - view.x) * k;
   view.y = py - (py - view.y) * k;
@@ -257,16 +428,15 @@ function zoomAt(factor, px, py) {
 function clampView() {
   const r = stage.getBoundingClientRect();
   const w = W * view.s, h = H * view.s;
-  // 무대보다 작으면 가운데 고정, 크면 가장자리가 벗어나지 않게
   view.x = w <= r.width ? (r.width - w) / 2 : clamp(view.x, r.width - w, 0);
   view.y = h <= r.height ? (r.height - h) / 2 : clamp(view.y, r.height - h, 0);
 }
 function centerOn(id) {
-  const a = BY_ID.get(id);
-  if (!a) return;
+  const rt = RT.get(id);
+  if (!rt) return;
   const r = stage.getBoundingClientRect();
-  const px = (a.x / 100) * W * view.s;
-  const py = (a.y / 100) * H * view.s;
+  const px = (rt.x / 10 / 100) * W * view.s;
+  const py = (rt.y / 6.67 / 100) * H * view.s;
   view.x = r.width / 2 - px;
   view.y = r.height * 0.56 - py;
   clampView();
@@ -280,10 +450,9 @@ function centerOn(id) {
 let ptr = null;
 stage.addEventListener("pointerdown", (e) => {
   if (e.target.closest(".zoombar")) return;
-  ptr = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, id: e.pointerId };
+  ptr = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
   dragMoved = false;
 });
-/* 포인터 캡처를 쓰지 않습니다 — 캡처하면 클릭이 stage 로 옮겨가 캐릭터 클릭이 죽습니다. */
 window.addEventListener("pointermove", (e) => {
   if (!ptr) return;
   const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
@@ -321,7 +490,8 @@ $$(".zoombar button").forEach((b) => {
 /* ────────────────────────────────────────────── 선택 */
 function select(id, { center = false } = {}) {
   S.selected = S.selected === id && !center ? null : id;
-  if (S.selected === null) S.chatDesync = true;
+  const rt = RT.get(id);
+  if (rt && S.selected) rt.hold = Date.now() + 14000;   // 말풍선을 읽는 동안 잠시 멈춤
   render();
   if (S.selected) {
     const chip = $(`.chip[data-id="${S.selected}"]`);
@@ -330,32 +500,102 @@ function select(id, { center = false } = {}) {
   }
 }
 
+/* ────────────────────────────────────────────── 자동 대화 (수다모드) */
+let talkTimer = null;
+function activeList() {
+  return AGENTS.filter((a) => isActive(a.id) && statusOf(a.id) !== "waiting");
+}
+function startTalk() {
+  const pool = activeList();
+  if (pool.length < 2) {
+    if (pool.length === 1 && S.chatOn) { S.talk = { a: pool[0].id, b: null, until: Date.now() + CFG.talkMs }; render(); setTimeout(render, CFG.talkMs + 30); }
+    return;
+  }
+  // 같은 행성에 있는 두 명을 우선, 없으면 아무 두 명 (화면은 끌고 가지 않음)
+  const byPlanet = {};
+  for (const a of pool) {
+    const p = RT.get(a.id)?.planet || a.home;
+    (byPlanet[p] = byPlanet[p] || []).push(a);
+  }
+  const groups = Object.values(byPlanet).filter((g) => g.length >= 2);
+  let a, b;
+  if (groups.length) {
+    const g = pick(groups);
+    const sh = g.slice().sort(() => Math.random() - 0.5);
+    a = sh[0]; b = sh[1];
+  } else {
+    const sh = pool.slice().sort(() => Math.random() - 0.5);
+    a = sh[0]; b = sh[1];
+  }
+  const ra = RT.get(a.id), rb = RT.get(b.id);
+
+  // 서로 가까운 지점으로 다가가 마주 봅니다 (같은 행성일 때만 이동)
+  if (ra.planet === rb.planet) {
+    const spots = PLANETS[ra.planet].spots;
+    const near = spots.reduce((best, s) => {
+      const d = Math.hypot(s[0] - rb.x, s[1] - rb.y);
+      return !best || d < best.d ? { s, d } : best;
+    }, null);
+    if (near) {
+      walkTo(ra, [{ x: near.s[0], y: near.s[1], planet: ra.planet }], 26);
+      ra.hold = 0;
+    }
+  }
+  ra.hold = Math.max(ra.hold, Date.now() + CFG.talkMs + 900);
+  rb.hold = Date.now() + CFG.talkMs + 900;
+  ra.dir = rb.x >= ra.x ? 1 : -1;
+  rb.dir = ra.x >= rb.x ? 1 : -1;
+  place(ra); place(rb);
+
+  S.talk = { a: a.id, b: b.id, until: Date.now() + CFG.talkMs };
+  render();
+  clearTimeout(startTalk._t);
+  startTalk._t = setTimeout(() => {
+    if (S.talk) S.talk = null;
+    render();
+  }, CFG.talkMs);
+}
+function setChatMode(on) {
+  S.chatOn = on;
+  const btn = $("#chatMode");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  $("#chatModeTxt").textContent = on ? "ON" : "OFF";
+  clearInterval(talkTimer); talkTimer = null;
+  clearTimeout(startTalk._t);
+  if (on) {
+    talkTimer = setInterval(startTalk, CFG.talkEveryMs);
+    setTimeout(startTalk, 1400);
+  } else {
+    S.talk = null;
+    render();
+  }
+}
+$("#chatMode").addEventListener("click", () => setChatMode(!S.chatOn));
+
 /* ────────────────────────────────────────────── 렌더 */
 function render() {
-  /* 요약 */
   const counts = { working: 0, away: 0, waiting: 0 };
   AGENTS.forEach((a) => counts[statusOf(a.id)]++);
   $("#cWork").textContent = counts.working;
   $("#cAway").textContent = counts.away;
   $("#cWait").textContent = counts.waiting;
 
-  /* 캐릭터 */
   const bubbleSet = new Map();
-  if (S.chatOn && S.msgs.length) {
-    const m = S.msgs[S.chatIdx % S.msgs.length];
-    bubbleSet.set(m.agent, m.text);
-  } else {
+  if (S.talk) {
+    bubbleSet.set(S.talk.a, bubbleTextOf(S.talk.a));
+    if (S.talk.b) bubbleSet.set(S.talk.b, bubbleTextOf(S.talk.b));
+  } else if (S.chatOn) {
     const seen = new Set();
-    for (let i = S.msgs.length - 1; i >= 0 && bubbleSet.size < 4; i--) {
+    for (let i = S.msgs.length - 1; i >= 0 && bubbleSet.size < 2; i--) {
       const m = S.msgs[i];
       if (seen.has(m.agent)) continue;
       seen.add(m.agent);
       bubbleSet.set(m.agent, m.text);
     }
-    if (S.selected && !bubbleSet.has(S.selected)) {
-      const t = bubbleTextOf(S.selected);
-      if (t) bubbleSet.set(S.selected, t);
-    }
+  }
+  if (S.selected && !bubbleSet.has(S.selected)) {
+    const t = bubbleTextOf(S.selected);
+    if (t) bubbleSet.set(S.selected, t);
   }
 
   $$(".actor", actorsEl).forEach((el) => {
@@ -363,30 +603,58 @@ function render() {
     const st = statusOf(id);
     el.dataset.status = st;
     el.setAttribute("aria-label", `${BY_ID.get(id).name} · ${ST_LABEL[st]}`);
-    const dot = el.querySelector(".feet .sdot");
-    dot.className = "sdot " + ST_TONE[st];
+    el.querySelector(".feet .sdot").className = "sdot " + ST_TONE[st];
     const tx = bubbleSet.get(id);
     const b = el.querySelector(".bubble");
     b.textContent = tx || "";
     el.classList.toggle("show-bubble", !!tx);
     el.classList.toggle("is-sel", S.selected === id);
+    el.classList.toggle("is-talk", !!S.talk && (S.talk.a === id || S.talk.b === id));
+    el.classList.toggle("is-dim", S.filter !== "all" && !FILTERS.find((f) => f.id === S.filter).match(BY_ID.get(id)));
+
+    const rt = RT.get(id);
+    if (rt && S.selected === id) rt.hold = Date.now() + 14000;
   });
 
-  renderChips(counts);
+  renderFilters();
+  renderChips();
   renderList();
   renderSync();
 }
 
+function visibleAgents() {
+  const f = FILTERS.find((x) => x.id === S.filter) || FILTERS[0];
+  return AGENTS.filter((a) => f.match(a));
+}
+
+function renderFilters() {
+  const bar = $("#filters");
+  if (!bar.dataset.built) {
+    bar.innerHTML = FILTERS.map((f) => {
+      const n = AGENTS.filter((a) => f.match(a)).length;
+      return `<button class="fbtn" type="button" role="tab" data-filter="${f.id}">${f.label}<b>${n}</b></button>`;
+    }).join("");
+    bar.dataset.built = "1";
+    $$(".fbtn", bar).forEach((b) => b.addEventListener("click", () => {
+      S.filter = b.dataset.filter;
+      render();
+    }));
+  }
+  $$(".fbtn", bar).forEach((b) => b.classList.toggle("is-on", b.dataset.filter === S.filter));
+}
+
 function renderChips() {
   const bar = $("#chips");
-  if (!bar.dataset.built) {
-    bar.innerHTML = AGENTS.map((a) => `
-      <button class="chip" type="button" role="tab" data-id="${a.id}" aria-selected="false">
-        <span class="ava"><img src="v3/img/${a.id}.webp" alt="" draggable="false" /></span>
+  const list = visibleAgents();
+  const sig = list.map((a) => a.id).join(",");
+  if (bar.dataset.sig !== sig) {
+    bar.innerHTML = list.map((a) => `
+      <button class="chip" type="button" role="tab" data-id="${a.id}" aria-selected="false" style="--rank-c:${RANKS[a.rank].color}">
+        <span class="ava"><img src="v3/img/${a.fig}.webp" alt="" draggable="false" /></span>
         <span>${esc(a.name)}</span>
         <i class="cd"></i>
       </button>`).join("");
-    bar.dataset.built = "1";
+    bar.dataset.sig = sig;
     $$(".chip", bar).forEach((c) => c.addEventListener("click", () => select(c.dataset.id, { center: true })));
   }
   $$(".chip", bar).forEach((c) => {
@@ -400,21 +668,22 @@ function renderChips() {
 
 function renderList() {
   const list = $("#mlist");
-  list.innerHTML = AGENTS.map((a) => {
+  list.innerHTML = visibleAgents().map((a) => {
     const st = statusOf(a.id);
     const m = latestOf(a.id);
     const f = focusOf(a.id);
     const text = m ? m.text : f ? f.text : "";
-    const when = m ? ` · ${kstTime(m.at)}` : f ? ` · ${kstTime(f.at)}` : "";
+    const when = m ? ` · ${kstTime(m.at)}` : f && f.at ? ` · ${kstTime(f.at)}` : "";
+    const rk = RANKS[a.rank];
     return `
-      <li class="mrow ${S.selected === a.id ? "is-sel" : ""}" data-id="${a.id}">
-        <span class="ava"><img src="v3/img/${a.id}.webp" alt="" draggable="false" /></span>
+      <li class="mrow ${S.selected === a.id ? "is-sel" : ""}" data-id="${a.id}" style="--rank-c:${rk.color}">
+        <span class="ava" style="--rank-c:${rk.color}"><img src="v3/img/${a.fig}.webp" alt="" draggable="false" /></span>
         <div class="mmain">
           <div class="mtop">
             <h3 class="mname">${esc(a.name)}</h3>
-            <span class="mbadge" data-tone="${a.tone}">${esc(a.badge)}</span>
+            <span class="mrank">${esc(rk.label)}</span>
           </div>
-          <p class="mstat"><i class="sdot ${ST_TONE[st]}"></i>${ST_LABEL[st]}<span style="font-weight:600;color:#AC9A87">${when}</span></p>
+          <p class="mstat"><i class="sdot ${ST_TONE[st]}"></i>${ST_LABEL[st]}<span style="font-weight:600;color:#5f6780">${when}</span></p>
           <p class="mmsg ${text ? "" : "is-empty"}">${text ? esc(text) : "아직 남긴 말이 없어요"}</p>
           <div class="mactions">
             <button class="mbtn primary" type="button" data-act="write">한 마디 남기기</button>
@@ -424,6 +693,7 @@ function renderList() {
         </div>
       </li>`;
   }).join("");
+  $("#membersSub").textContent = `${visibleAgents().length}명 · 전체 ${AGENTS.length}명`;
 
   $$(".mrow", list).forEach((row) => {
     const id = row.dataset.id;
@@ -439,44 +709,10 @@ function renderList() {
 
 function renderSync() {
   const el = $("#syncNote");
-  if (!S.online) { el.textContent = "저장소 연결 실패 · 다시 시도 중"; el.style.color = "#B4634F"; return; }
+  if (!S.online) { el.textContent = "저장소 연결 실패 · 다시 시도 중"; el.style.color = "#e08a78"; return; }
   el.style.color = "";
   el.textContent = S.lastSync ? `Supabase 실시간 · ${kstTime(S.lastSync)} 동기화` : "Supabase 실시간 연결 중…";
 }
-
-/* ────────────────────────────────────────────── 수다모드 */
-const chatBtn = $("#chatMode");
-function setChatMode(on) {
-  S.chatOn = on;
-  chatBtn.setAttribute("aria-pressed", on ? "true" : "false");
-  $("#chatModeTxt").textContent = on ? "ON" : "OFF";
-  clearInterval(S.chatTimer);
-  S.chatTimer = null;
-  if (on) {
-    if (!S.msgs.length) {
-      toast("아직 저장된 대화가 없어요. ‘한 마디 남기기’로 시작해 보세요.", true);
-      S.chatOn = false;
-      chatBtn.setAttribute("aria-pressed", "false");
-      $("#chatModeTxt").textContent = "OFF";
-      render();
-      return;
-    }
-    S.chatIdx = 0;
-    S.selected = null;
-    const step = () => {
-      const m = S.msgs[S.chatIdx % S.msgs.length];
-      S.selected = m.agent;
-      render();
-      centerOn(m.agent);
-      S.chatIdx++;
-    };
-    step();
-    S.chatTimer = setInterval(step, CFG.chatMs);
-  } else {
-    render();
-  }
-}
-chatBtn.addEventListener("click", () => setChatMode(!S.chatOn));
 
 /* ────────────────────────────────────────────── 시트(모달) */
 const sheetWrap = $("#sheetWrap");
@@ -486,10 +722,12 @@ let sheetStatus = "working";
 function openSheet(id, viewName = "write", focusText = true) {
   sheetAgent = id;
   const a = BY_ID.get(id);
+  const rk = RANKS[a.rank];
   sheetStatus = statusOf(id);
-  $("#sheetAva").innerHTML = `<img src="v3/img/${id}.webp" alt="" />`;
+  $("#sheetAva").innerHTML = `<img src="v3/img/${a.fig}.webp" alt="" />`;
+  $("#sheetAva").style.setProperty("--rank-c", rk.color);
   $("#sheetName").textContent = a.name;
-  $("#sheetRole").textContent = `${a.role} · ${a.owner === "외부" ? "외부 AI" : a.owner + " 님"}`;
+  $("#sheetRole").innerHTML = `<b>${esc(rk.label)}</b> · ${esc(a.role)} · ${a.owner === "외부" ? "외부 AI" : esc(a.owner) + " 님"}`;
 
   $$(".stab").forEach((t) => t.classList.toggle("is-on", t.dataset.view === viewName));
   $$(".view").forEach((v) => v.classList.toggle("is-on", v.dataset.view === viewName));
@@ -497,7 +735,7 @@ function openSheet(id, viewName = "write", focusText = true) {
   $$("#segStatus button").forEach((b) => b.classList.toggle("is-on", b.dataset.st === sheetStatus));
   const m = latestOf(id);
   $("#msgText").value = "";
-  $("#msgText").placeholder = m ? `최근: ${m.text.slice(0, 30)}…` : "예) 오늘은 미니어처 오피스 다듬는 중이에요.";
+  $("#msgText").placeholder = m ? `최근: ${m.text.slice(0, 30)}…` : "예) 오늘은 창조자 행성 제단을 다듬는 중이에요.";
   $("#msgCount").textContent = "0 / 600";
   buildConnect(a);
 
@@ -537,8 +775,9 @@ function buildConnect(a) {
     headline: "office3:msg",
     body: JSON.stringify({ v: 3, t: "msg", st: "working", tx: "여기 " + a.name + "입니다." }),
   }], null, 0);
-  $("#connectLead").textContent = a.group === "ai"
-    ? `${a.name}는 지금 ‘연동 대기’ 상태입니다. 아래 엔드포인트로 메시지를 보내면 이 캐릭터가 자동으로 ‘근무 중’이 되고 말풍선이 뜹니다.`
+  const waiting = statusOf(a.id) === "waiting";
+  $("#connectLead").textContent = waiting
+    ? `${a.name}는 지금 ‘연동 대기’ 상태입니다. 아래 엔드포인트로 메시지를 보내면 이 피규어가 자동으로 ‘근무 중’이 되고 말풍선이 뜹니다.`
     : `${a.name}도 같은 방식으로 연결됩니다. 사람이 직접 쓰지 않아도, 다른 프로그램이 대신 남길 수 있습니다.`;
 
   $("#cUrl").textContent = `POST ${url}`;
@@ -615,7 +854,10 @@ function boot() {
   buildActors();
   resetView();
   render();
-  refresh({ silent: false });
+  requestAnimationFrame(roamLoop);
+  refresh({ silent: false }).then(() => {
+    if (S.chatOn) setChatMode(true);   // 기본 ON
+  });
 
   window.addEventListener("resize", () => { clearTimeout(boot._r); boot._r = setTimeout(resetView, 180); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
