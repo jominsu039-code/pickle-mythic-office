@@ -360,7 +360,7 @@ function buildPlanet(key_, def) {
   g.add(halo);
 
   // 떠다니는 등불 + 행성 중심광
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     const a = Math.random() * Math.PI * 2, rr = def.r * (0.25 + Math.random() * 0.65);
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), glow(def.color, 3.2));
     l.position.set(Math.cos(a) * rr, 4 + Math.random() * 5, Math.sin(a) * rr);
@@ -620,7 +620,7 @@ function decorate() {
   for (const key_ of Object.keys(PLANETS)) {
     const p = PLANETS[key_], g = planetObjs.get(key_);
     let placed = 0, guard = 0;
-    while (placed < 12 && guard++ < 260) {
+    while (placed < 7 && guard++ < 260) {
       const a = Math.random() * Math.PI * 2;
       const rr = 4 + Math.random() * (p.r * 0.82);
       const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
@@ -1360,5 +1360,11 @@ window.__sanctum = {
     drawCalls: renderer.info.render.calls,
   }),
   move: (x, z) => { const c = chars.get(ME.id); const g = groundAt(x, z); if (g) c.pos.set(x, g.y, z); return !!g; },
+  screenOf: (id) => {
+    const c = chars.get(id);
+    if (!c) return null;
+    const p = project(new THREE.Vector3(c.pos.x, c.sprite.position.y, c.pos.z));
+    return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
+  },
   setChat: (v) => { if (S.chatOn !== v) $("#chatMode").click(); },
 };
