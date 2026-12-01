@@ -456,6 +456,8 @@ textarea::placeholder{color:#4f5770}
 }
 @media (max-width:700px){
   .stage{aspect-ratio:4/3}
+  .bubble{max-width:calc(128px * var(--is,1));font-size:calc(11.5px * var(--is,1))}
+  .legend span:has(.pdot){display:none}
   .top{padding-bottom:13px}
   .top-right{width:100%;justify-content:space-between}
   .summary,.toggle{height:36px;font-size:12.5px;padding:0 13px}
