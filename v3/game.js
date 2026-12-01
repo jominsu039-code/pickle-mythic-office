@@ -209,6 +209,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 const scene = new THREE.Scene();
@@ -248,8 +249,8 @@ key.castShadow = true;
 key.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
 key.shadow.camera.near = 1;
 key.shadow.camera.far = 260;
-key.shadow.camera.left = -78; key.shadow.camera.right = 78;
-key.shadow.camera.top = 78; key.shadow.camera.bottom = -78;
+key.shadow.camera.left = -50; key.shadow.camera.right = 50;
+key.shadow.camera.top = 50; key.shadow.camera.bottom = -50;
 key.shadow.bias = -0.0009;
 key.shadow.normalBias = 0.55;
 scene.add(key);
@@ -1553,11 +1554,11 @@ function buildFigure(art, id) {
       picked.push(ch);
     }
     const made = [];
-    for (const { mat, geos, cast } of buckets.values()) {
+    for (const { mat, geos } of buckets.values()) {
       const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
       if (!merged) return;
       const m = new THREE.Mesh(merged, mat);
-      m.castShadow = cast;
+      m.castShadow = false;
       made.push(m);
     }
     for (const ch of picked) root.remove(ch);
@@ -1566,7 +1567,7 @@ function buildFigure(art, id) {
 
   root.userData.agentId = id;
   root.userData.parts = parts;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
   return root;
 }
 
@@ -2142,6 +2143,7 @@ $("#saveMsg").addEventListener("click", async () => {
 });
 
 /* ─────────────────────────────────────────── 루프 */
+let frameNo = 0;
 const timer = new THREE.Timer();
 timer.connect(document);
 function placeSprite(rec, t) {
@@ -2241,6 +2243,10 @@ function animate() {
   updateOverlays();
 
   camLight.position.set(camera.position.x, camera.position.y, camera.position.z);
+
+  // 그림자는 3프레임마다 갱신 (비용 절감)
+  frameNo = (frameNo + 1) % 3;
+  if (frameNo === 0) renderer.shadowMap.needsUpdate = true;
 
   // 그림자 카메라가 플레이어를 따라갑니다 (좁은 범위 → 선명한 그림자)
   key.position.set(meRec.pos.x + 30, meRec.pos.y + 40, meRec.pos.z + 26);
