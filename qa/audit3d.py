@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""audit3d.py — 창조자의 성소 3D · 모바일 오픈월드 정적 감사
+
+용도
+  1) Three.js r187 부트스트랩/API 규칙
+  2) 모바일 풀스크린 UX(100dvh·touch-action·safe-area·터치 44px)
+  3) 성능 예산(드로우콜 병합·픽셀비율·조명 수·에셋 용량)
+  4) 정직성(가짜 대사 금지) · 견고성(타임아웃·로딩 해제·Escape)
+
+사용
+  python3 qa/audit3d.py [프로젝트경로] [--json] [--runtime qa/runtime.json]
+  종료코드: P0가 하나라도 있으면 1
+
+런타임 검사(--runtime)는 브라우저에서 아래를 실행해 저장한 JSON을 읽습니다.
+  copy(JSON.stringify(window.__sanctum.stats()))
+"""
+from __future__ import annotations
+import json
+import re
+import sys
+from pathlib import Path
+
+P0, P1, P2 = "P0", "P1", "P2"
+CHECKS = []          # (rule, severity, ok, message, hint)
+RUNTIME = None
+
+
+def add(rule, sev, ok, msg, hint=""):
+    CHECKS.append({"rule": rule, "sev": sev, "ok": bool(ok), "msg": msg, "hint": hint})
+
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8")
+    except Exception:
+        return ""
+
+
+def run(root: Path, runtime: dict | None):
+    html = read(root / "index.html")
+    css_game = read(root / "v3/game.css")
+    js = read(root / "v3/game.js")
+    all_css = css_game
+    img_dir = root / "v3/img"
+
+    # ── 1. 부트스트랩 · API ──────────────────────────────────────────────
+    m = re.search(r'"three"\s*:\s*"([^"]+)"', html)
+    add("R01", P0, bool(m and "three@0.187.0" in m.group(1)),
+        f"three 버전 고정: {m.group(1) if m else '없음'}", "import map에 three@0.187.0 고정")
+    add("R02", P1, bool(re.search(r'"three/addons/"', html)),
+        "three/addons 경로 등록", "addons 유틸(mergeGeometries 등)용 import map 항목")
+
+    deprecated = {
+        "THREE.Clock": "THREE.Timer", "new THREE.Clock": "new THREE.Timer",
+        "renderAsync": "render()", "THREE.PostProcessing": "THREE.RenderPipeline",
+        "RGBELoader": "HDRLoader", "iridescenceThicknessRange": "iridescenceThicknessMinimum",
+    }
+    found = [k for k in deprecated if k in js]
+    add("R03", P0, not found, f"폐기 API {len(found)}건" + (f": {found}" if found else ""),
+        "r187 폐기 API 제거")
+
+    add("R04", P0, "renderer.setAnimationLoop(" in js, "setAnimationLoop 사용", "rAF 직접 호출 대신")
+    add("R05", P0, "new THREE.Timer()" in js and ".connect(document)" in js,
+        "THREE.Timer + connect(document)", "탭 전환 시 delta 폭주 방지")
+    add("R06", P0, bool(re.search(r"setPixelRatio\(\s*Math\.min\([^)]*2\s*\)", js)),
+        "픽셀비율 상한 2", "devicePixelRatio 3~4 기기 대응")
+
+    # ── 2. 모바일 풀스크린 UX ─────────────────────────────────────────────
+    vp = re.search(r'name="viewport"[^>]*content="([^"]+)"', html)
+    vpc = vp.group(1) if vp else ""
+    add("R07", P0, "viewport-fit=cover" in vpc and "user-scalable=no" in vpc,
+        f"viewport meta: {vpc[:60]}", "노치·확대 방지")
+    add("R08", P0, "100dvh" in all_css and "overflow:hidden" in all_css.replace(" ", ""),
+        "100dvh + overflow:hidden", "모바일 주소창 대응")
+    add("R09", P0, "touch-action:none" in all_css.replace(" ", ""),
+        "touch-action:none", "스크롤 튕김 방지")
+    add("R10", P1, "overscroll-behavior:none" in all_css.replace(" ", ""),
+        "overscroll-behavior:none", "당겨서 새로고침 차단")
+    add("R11", P1, "env(safe-area-inset" in all_css, "safe-area inset 사용", "홈 인디케이터 회피")
+    add("R12", P0, 'id="scene"' in html and "position:fixed" in all_css,
+        "캔버스 풀스크린 고정", "")
+
+    def size_of(sel):
+        mm = re.search(re.escape(sel) + r"\{([^}]*)\}", all_css)
+        if not mm:
+            return None
+        body = mm.group(1)
+        h = re.search(r"(?:height|min-height)\s*:\s*(\d+)px", body)
+        w = re.search(r"(?:width|min-width)\s*:\s*(\d+)px", body)
+        vals = [int(x) for x in (h.group(1) if h else None, w.group(1) if w else None) if x]
+        return max(vals) if vals else None
+
+    for sel, need in ((".abtn", 44), (".hbtn", 44), (".joy", 88), (".tc-btn", 40)):
+        s = size_of(sel)
+        add("R13", P0, s is not None and s >= need, f"{sel} 터치 크기 {s}px (≥{need})",
+            "모바일 터치 타깃 확보")
+
+    fs = re.search(r"textarea\{[^}]*font-size:\s*(\d+)px", all_css)
+    add("R14", P1, fs is not None and int(fs.group(1)) >= 16,
+        f"입력창 글자 {fs.group(1) if fs else '?'}px (≥16)", "iOS 자동 확대 방지")
+
+    # ── 3. 성능 예산 ─────────────────────────────────────────────────────
+    add("R15", P0, "mergeGeometries(" in js, "정적 지오메트리 병합", "드로우콜 예산 ≤100")
+    add("R16", P1, "fog" in js.lower(), "안개/컬링 설정", "원경 오버드로 감소")
+
+    lights = len(re.findall(r"new THREE\.(PointLight|DirectionalLight|HemisphereLight|SpotLight|AmbientLight)", js))
+    add("R17", P1, lights <= 10, f"광원 {lights}개 (≤10)", "모바일 프래그먼트 비용")
+
+    add("R18", P1, "SRGBColorSpace" in js, "텍스처 sRGB 지정", "색 왜곡 방지")
+
+    if img_dir.exists():
+        total = sum(f.stat().st_size for f in img_dir.glob("*") if f.is_file())
+        add("R19", P1, total <= 4 * 1024 * 1024, f"에셋 용량 {total/1024/1024:.2f}MB (≤4MB)",
+            "첫 로딩 3초 예산")
+    else:
+        add("R19", P0, False, "v3/img 없음", "")
+
+    # ── 4. 정직성 · 견고성 ───────────────────────────────────────────────
+    add("R20", P0, "AbortController" in js, "DB 요청 타임아웃", "네트워크 정지 시 멈춤 방지")
+    add("R21", P0, "loading" in js and "classList.add(\"done\")" in js,
+        "로딩 오버레이 해제 경로", "")
+    add("R22", P1, "Escape" in js, "Escape 로 패널 닫기", "")
+    add("R23", P1, "prefers-reduced-motion" in all_css, "모션 최소화 대응", "")
+
+    # 가짜 대사: 에이전트별 고정 문구가 코드에 박혀 있는지
+    fake = re.findall(r'tx:\s*"([^"]{6,})"', js)
+    fake = [f for f in fake if "입니다" in f and "여기 " in f]
+    add("R24", P0, len(fake) <= 1, f"고정 대사 리터럴 {len(fake)}건(연동 예시 1건 허용)",
+        "실제 DB 기록만 말풍선에 사용")
+
+    add("R25", P0, "/rest/v1/" in js and "office3:" in js, "Supabase 실시간 연동 유지", "")
+
+    # ── 5. 런타임 측정값 ─────────────────────────────────────────────────
+    if runtime:
+        add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")
+        add("RT2", P0, runtime.get("drawCalls", 999) <= 100, f"draw calls {runtime.get('drawCalls')} (≤100)", "")
+        add("RT3", P1, runtime.get("triangles", 9e9) <= 150000, f"삼각형 {runtime.get('triangles')} (≤15만)", "")
+        add("RT4", P1, runtime.get("textures", 999) <= 40, f"텍스처 {runtime.get('textures')}개 (≤40)", "")
+        add("RT5", P0, runtime.get("planets") == 4, f"행성 {runtime.get('planets')}곳 (=4)", "")
+        add("RT6", P0, runtime.get("facilities", 0) >= 12, f"시설 {runtime.get('facilities')}곳 (≥12)", "")
+        add("RT7", P0, runtime.get("bridges") == 4, f"빛의 다리 {runtime.get('bridges')}개 (=4)", "")
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    root = Path(args[0]).resolve() if args else Path(".").resolve()
+    runtime = None
+    if "--runtime" in sys.argv:
+        rp = Path(sys.argv[sys.argv.index("--runtime") + 1])
+        if rp.exists():
+            runtime = json.loads(rp.read_text(encoding="utf-8"))
+    run(root, runtime)
+
+    order = {P0: 0, P1: 1, P2: 2}
+    bad = sorted([c for c in CHECKS if not c["ok"]], key=lambda c: order[c["sev"]])
+    ok = len(CHECKS) - len(bad)
+    score = round(100 * ok / max(1, len(CHECKS)))
+    print(f"\n🧭 3D 오픈월드 감사 · {root.name}")
+    print(f"   항목 {len(CHECKS)}개 · 통과 {ok} · 실패 {len(bad)} · 점수 {score}/100")
+    for sev in (P0, P1, P2):
+        rows = [c for c in bad if c["sev"] == sev]
+        if not rows:
+            continue
+        print(f"\n■ {sev} ({len(rows)})")
+        for c in rows:
+            print(f"  {c['rule']}  {c['msg']}")
+            if c["hint"]:
+                print(f"      → {c['hint']}")
+    if "--json" in sys.argv:
+        print(json.dumps({"score": score, "checks": CHECKS}, ensure_ascii=False, indent=1))
+    return 1 if any(c["sev"] == P0 for c in bad) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

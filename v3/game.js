@@ -988,6 +988,24 @@ function moveInput() {
   return len > 1 ? { x: x / len, y: y / len } : { x, y };
 }
 
+const ZONE_TEXT = {
+  sun: ["창조자 행성", "성좌 회의 제단 · 별빛 분수대"],
+  knights: ["4계 기사단 행성", "별빛 테라스 카페 · 달빛 누각"],
+  art: ["조형술사 행성", "크리스탈 아틀리에 · 수정 정원"],
+  spirit: ["정령단 행성", "천문대 데크 · 모닥불"],
+};
+let curPlanet = null;
+let zoneTimer = null;
+function showZone(key_) {
+  const el = $("#zoneBanner");
+  if (!el || !ZONE_TEXT[key_]) return;
+  const [name, sub] = ZONE_TEXT[key_];
+  el.innerHTML = `${esc(name)}<span>${esc(sub)}</span>`;
+  el.classList.add("on");
+  clearTimeout(zoneTimer);
+  zoneTimer = setTimeout(() => el.classList.remove("on"), 2600);
+}
+
 function updatePlayer(dt) {
   const me = chars.get(ME.id);
   const inp = moveInput();
@@ -1014,6 +1032,9 @@ function updatePlayer(dt) {
     }
   }
   me.moving = true;
+  const here = planetOfPoint(me.pos.x, me.pos.z);
+  const pk = here ? here.planet : curPlanet;
+  if (pk && pk !== curPlanet) { curPlanet = pk; showZone(pk); }
 }
 
 /* NPC 산책 · 시설 방문 */
