@@ -302,9 +302,9 @@ export function makeMaterials(defs = {}) {
     envMapIntensity: 0.35,
   });
   const marble = new THREE.MeshPhysicalMaterial({
-    ...MB, color: 0xffffff, roughness: 0.42, metalness: 0.04,
-    clearcoat: 0.25, clearcoatRoughness: 0.4, normalScale: new THREE.Vector2(0.35, 0.35),
-    envMapIntensity: 0.75,
+    ...MB, color: 0xf3e3c6, roughness: 0.50, metalness: 0.05,
+    clearcoat: 0.18, clearcoatRoughness: 0.45, normalScale: new THREE.Vector2(0.35, 0.35),
+    envMapIntensity: 0.85,
   });
   const stone = new THREE.MeshStandardMaterial({
     ...FS, color: 0xffffff, roughness: 1.0, metalness: 0.06,
@@ -315,30 +315,71 @@ export function makeMaterials(defs = {}) {
     normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 0.4,
   });
   const gold = new THREE.MeshStandardMaterial({
-    ...MT, color: 0xffe3ab, metalness: 1.0, roughness: 0.62,
-    normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.25,
-    emissive: 0x2a1c05, emissiveIntensity: 0.35,
+    ...MT, color: 0xffc964, metalness: 0.94, roughness: 0.19,
+    normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 2.3,
+    emissive: 0x4a2f06, emissiveIntensity: 0.5,
   });
   const brass = new THREE.MeshStandardMaterial({
-    color: 0xc08b46, metalness: 1.0, roughness: 0.34, envMapIntensity: 1.2,
+    color: 0xc48a35, metalness: 0.95, roughness: 0.26, envMapIntensity: 2.0,
+    emissive: 0x332006, emissiveIntensity: 0.45,
   });
   const iron = new THREE.MeshStandardMaterial({ color: 0x3a3f4d, metalness: 0.9, roughness: 0.45, envMapIntensity: 0.9 });
   const moss = new THREE.MeshStandardMaterial({ color: 0x5c6b3c, roughness: 0.95, metalness: 0.02, envMapIntensity: 0.3 });
-  const leafA = new THREE.MeshStandardMaterial({ color: 0x6b8340, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.5 });
-  const leafB = new THREE.MeshStandardMaterial({ color: 0x4e6c33, roughness: 0.8, metalness: 0.04, envMapIntensity: 0.45 });
-  const leafC = new THREE.MeshStandardMaterial({ color: 0xe2a7b8, roughness: 0.8, metalness: 0.03, envMapIntensity: 0.5 });
+  const leafA = new THREE.MeshStandardMaterial({ color: 0x8a7a35, roughness: 0.72, metalness: 0.10, envMapIntensity: 0.6 });
+  const leafB = new THREE.MeshStandardMaterial({ color: 0x3f5d4a, roughness: 0.78, metalness: 0.10, envMapIntensity: 0.5 });
+  const leafC = new THREE.MeshStandardMaterial({ color: 0xd7a0b4, roughness: 0.75, metalness: 0.08, envMapIntensity: 0.55 });
+  /* 황금 잎 — 레퍼런스의 금빛 정원수 (각진 잎송이) */
+  const leafGold = new THREE.MeshStandardMaterial({
+    color: 0xd68e1c, roughness: 0.60, metalness: 0.20, flatShading: true,
+    emissive: 0x6a3c04, emissiveIntensity: 0.55, envMapIntensity: 1.0,
+  });
+  const leafGold2 = new THREE.MeshStandardMaterial({
+    color: 0xffc65a, roughness: 0.50, metalness: 0.18, flatShading: true,
+    emissive: 0x8a5a0c, emissiveIntensity: 0.80, envMapIntensity: 1.1,
+  });
+  const leafTeal = new THREE.MeshStandardMaterial({ color: 0x3f8f86, roughness: 0.5, metalness: 0.35, emissive: 0x0d3b38, emissiveIntensity: 0.6, envMapIntensity: 1.1 });
   const bark = new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.9, metalness: 0.03, envMapIntensity: 0.35 });
   const water = new THREE.MeshPhysicalMaterial({
-    color: 0x1f6f66, roughness: 0.10, metalness: 0.28,
-    transparent: true, opacity: 0.9, envMapIntensity: 1.6,
+    color: 0x12655c, roughness: 0.12, metalness: 0.30,
+    transparent: true, opacity: 0.92, envMapIntensity: 1.3,
     clearcoat: 1, clearcoatRoughness: 0.08,
-    emissive: 0x0b3a34, emissiveIntensity: 0.45,
+    emissive: 0x0a4a44, emissiveIntensity: 0.55,
   });
   const crystal = new THREE.MeshPhysicalMaterial({
     color: 0xd2daff, roughness: 0.06, metalness: 0.12,
     transparent: true, opacity: 0.62,
     envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.04,
     emissive: 0x3b3f8a, emissiveIntensity: 0.45,
+  });
+  /* 반투명 결정 — 핑크·에메랄드 (아틀리에 수정 군집) */
+  const crystalPink = new THREE.MeshPhysicalMaterial({
+    color: 0xffa8dc, roughness: 0.05, metalness: 0.16, transparent: true, opacity: 0.72,
+    envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: 0.03,
+    emissive: 0x8c1f5e, emissiveIntensity: 0.85,
+  });
+  const crystalEmerald = new THREE.MeshPhysicalMaterial({
+    color: 0x7ff2ce, roughness: 0.05, metalness: 0.16, transparent: true, opacity: 0.72,
+    envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: 0.03,
+    emissive: 0x0a6b52, emissiveIntensity: 0.85,
+  });
+  /* 푸른 유리 돔 (누각) — 투명도 기반이라 추가 렌더 패스가 없다 */
+  const glassBlue = new THREE.MeshPhysicalMaterial({
+    color: 0x9ed4ff, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.30,
+    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.6,
+    emissive: 0x1b4f9c, emissiveIntensity: 0.75, side: THREE.DoubleSide, depthWrite: false,
+  });
+  /* 어두운 청동 — 제단 단·광장의 바탕 */
+  const bronze = new THREE.MeshStandardMaterial({
+    color: 0x4a3419, roughness: 0.58, metalness: 0.50,
+    emissive: 0x241404, emissiveIntensity: 0.55, envMapIntensity: 0.85,
+  });
+  const goldBright = new THREE.MeshStandardMaterial({
+    color: 0xffd77e, metalness: 0.90, roughness: 0.14,
+    emissive: 0x7a5414, emissiveIntensity: 1.0, envMapIntensity: 2.6,
+  });
+  const goldRock = new THREE.MeshStandardMaterial({
+    color: 0x4a3620, roughness: 0.86, metalness: 0.45,
+    emissive: 0x1c1206, emissiveIntensity: 0.5, envMapIntensity: 0.9,
   });
   const roofTile = new THREE.MeshStandardMaterial({
     color: 0x3e5a70, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.9,
@@ -347,7 +388,11 @@ export function makeMaterials(defs = {}) {
   const cloth = new THREE.MeshStandardMaterial({ color: 0xe8d9c2, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 0.4 });
   const redLacquer = new THREE.MeshStandardMaterial({ color: 0x9c3324, roughness: 0.48, metalness: 0.15, envMapIntensity: 0.7 });
 
-  return { ground, marble, stone, wood, gold, brass, iron, moss, leafA, leafB, leafC, bark, water, crystal, cloth, redLacquer, roofTile };
+  return {
+    ground, marble, stone, wood, gold, brass, iron, moss, leafA, leafB, leafC, leafTeal,
+    leafGold, leafGold2, bark, water, crystal, crystalPink, crystalEmerald, glassBlue,
+    goldBright, goldRock, bronze, cloth, redLacquer, roofTile,
+  };
 }
 
 /* ─────────────────────────────────────────── 지오메트리 유틸 */
@@ -417,6 +462,19 @@ function leafClusters(geos, mats, cx, cy, cz, radius, count, R, tone = 0) {
   }
 }
 
+/** 금빛 잎 덩어리 (두 톤 교차) */
+function leafGoldClusters(geos, cx, cy, cz, radius, count, R) {
+  for (let i = 0; i < count; i++) {
+    const a = R() * Math.PI * 2;
+    const rr = radius * (0.18 + R() * 0.80);
+    const yy = cy + (R() - 0.45) * radius * 0.68;
+    const s = radius * (0.16 + R() * 0.17);
+    const key = R() < 0.55 ? "leafGold" : "leafGold2";
+    if (!geos[key]) geos[key] = [];
+    geos[key].push(put(new THREE.IcosahedronGeometry(s, 0), cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr, R() * 3, R() * 3, R() * 3, 1, 0.9, 1));
+  }
+}
+
 /** 굽은 줄기 + 풍성한 잎 — 동양 정원수 */
 export function addGardenTree(buckets, x, z, s, mats, seed = 1, kind = "round") {
   const R = rng(seed);
@@ -457,6 +515,10 @@ export function addGardenTree(buckets, x, z, s, mats, seed = 1, kind = "round") 
           px + Math.cos(a) * rr * 0.45, y, pz + Math.sin(a) * rr * 0.45, 0, 0, 0, 1.35, 0.42, 1.35));
       }
     }
+  } else if (kind === "gold") {
+    // 금빛 정원수 — 레퍼런스 중앙 섬의 황금 나무 (넓고 각진 잎송이)
+    leafGoldClusters(geos, px, crown * 0.94, pz, 1.45 * s, 26, R);
+    geos.leafGold2.push(put(new THREE.IcosahedronGeometry(0.34 * s, 0), px, crown + 0.26 * s, pz, 0.6, 0.9, 0));
   } else if (kind === "blossom") {
     leafClusters(geos, mats, px, crown, pz, 1.35 * s, 7, R);
     for (let i = 0; i < 5; i++) {

@@ -147,8 +147,8 @@ def run(root: Path, runtime: dict | None):
     n_pot = len(list((root / "v3/img").glob("*.webp"))) if (root / "v3/img").exists() else 0
     add("R31", P0, n_pot >= 18, f"아트토이 초상화 {n_pot}장 (≥18)", "드로어·모달 아바타")
     add("R32", P1, "transmission" not in (env + structs), "투과 재질 미사용(추가 렌더패스 회피)", "")
-    add("R33", P1, "crystalShape" in structs and "roofTile" in structs,
-        "수정 결정·기와지붕 정밀 모델", "")
+    add("R33", P1, "crystalShape" in structs and ("glassBlue" in structs or "roofTile" in structs),
+        "수정 결정·유리 돔 정밀 모델", "")
 
     # ── 4c. 발밑 원 제거 · 가로 모드 (2026-12-01 v5) ───────────────
     banned = [k for k in ("makePedestal", "PED_STYLE", "meRing", "makeStatusDot") if k in js]
