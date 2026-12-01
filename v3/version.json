@@ -1,0 +1,21 @@
+{
+  "app": "창조자의 성소 3D",
+  "web": "8.0.1",
+  "apk": { "versionName": "1.4.0", "versionCode": 6 },
+  "built": "2026-12-02T08:36:00+09:00",
+  "highlight": "화질(DPR 2.5·화질 3단·2048 그림자·최대 이방성) · 7섬 26시설 9다리 · 18명 고유 공격 · 적 4종 · 수다모드 자율 사냥·레벨업",
+  "audit": "83/83 (100/100)",
+  "checks": {
+    "pixelRatioMax": 2.5,
+    "qualityModes": ["고화질", "균형", "절전"],
+    "shadowHigh": 2048,
+    "anisotropy": "max",
+    "composerRT": "UnsignedByte",
+    "planets": 7,
+    "facilities": 26,
+    "bridges": 9,
+    "attackEffects": 18,
+    "enemyTypes": 4,
+    "contextLossRecovery": true
+  }
+}
