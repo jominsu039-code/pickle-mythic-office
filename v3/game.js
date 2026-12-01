@@ -1254,323 +1254,222 @@ const FMAT = (color, o = {}) => new THREE.MeshStandardMaterial({
 const GOLD_MAT = FMAT(0xe6c079, { rough: 0.24, metal: 1, env: 1.4, emissive: 0x6b4a0e, ei: 0.35 });
 
 /* 등급별 · 인물별 아트 설정 */
+/* ═══════════════════════════════════════════ 2.5D 피규어 스탠디 ═══════════════════════════════════════════ */
+/* 인물별 아트 설정 — 받침대 색 · 오라 · 배지 */
 const FIG_ART = {
-  chairman: { robe: 0x332f45, trim: 0xe6c079, cloak: 0x2a2740, skin: 0xf0cfae, hair: 0x211d28, crown: "sun", cape: true, glow: 0xf6e0ab, accent: 0xffd27a },
-  raphael: { robe: 0x2c7a5c, trim: 0xe6c079, cloak: 0x1e5943, skin: 0xf0cfae, hair: 0x2b2a33, glasses: true, staff: "quill", accent: 0x34d399 },
-  sudaeng: { robe: 0x2f558c, trim: 0xd9c37a, cloak: 0x274070, skin: 0xf2d3b4, hair: 0x3a3550, knight: true, crest: 0x9fd7ff, accent: 0x8fb8e8 },
-  mother: { robe: 0xe6e1d3, trim: 0xc8a85c, cloak: 0xd8d2c2, skin: 0xefd0b0, hair: 0xcfc6bb, knight: true, crest: 0xfff1c9, accent: 0xf0e2b8 },
-  brother: { robe: 0x2a6660, trim: 0xb98a4e, cloak: 0x1f5350, skin: 0xe8c49e, hair: 0x2c2a26, knight: true, crest: 0x7fe3d6, accent: 0x4e9b94 },
-  pally: { robe: 0x4d8168, trim: 0xe6c079, cloak: 0x376a54, skin: 0xf0cfae, hair: 0x332c3a, apron: true, brush: true, accent: 0xf0a3c0 },
-  haq: { robe: 0x573f88, trim: 0xc9a6ff, cloak: 0x46326b, skin: 0xeccbae, hair: 0x2a2440, headset: true, accent: 0xa78bfa },
-  cue: { robe: 0x333c6e, trim: 0x9fb0ff, cloak: 0x2b3460, skin: 0xefd0b0, hair: 0x241f33, staff: "cursor", accent: 0x8e97d8 },
-  buoy: { robe: 0x3d7a9c, trim: 0xbfe8ff, cloak: 0x326483, skin: 0xf0d3b6, hair: 0x4a6f88, ring: true, accent: 0x6fb4d8 },
-  keyring: { robe: 0x8a6b34, trim: 0xe6c079, cloak: 0x6e5626, skin: 0xf0cfae, hair: 0x3a2e14, hood: true, key: true, accent: 0xdfbe58 },
+  chairman: { glow: 0xf6e0ab, accent: 0xffd27a },
+  raphael:  { glow: 0x9ff5cf, accent: 0x34d399 },
+  sudaeng:  { glow: 0x9fd7ff, accent: 0x8fb8e8 },
+  mother:   { glow: 0xfff1c9, accent: 0xf0e2b8 },
+  brother:  { glow: 0x7fe3d6, accent: 0x4e9b94 },
+  pally:    { glow: 0xffc9dc, accent: 0xf0a3c0 },
+  haq:      { glow: 0xc9b0ff, accent: 0xa78bfa },
+  cue:      { glow: 0xb9c2ff, accent: 0x8e97d8 },
+  buoy:     { glow: 0xbfe8ff, accent: 0x6fb4d8 },
+  keyring:  { glow: 0xf0d27a, accent: 0xdfbe58 },
 };
 
-function buildFigure(art, id) {
-  const root = new THREE.Group();
-  const parts = {};
+/* 원화 크기(높이 520 기준) — 스탠디 가로/세로 비율 계산용 */
+const FIG_META = {
+  chairman: [303, 520], raphael: [232, 520], sudaeng: [375, 520], mother: [353, 520],
+  brother: [260, 520], pally: [292, 520], haq: [226, 520], cue: [265, 520],
+  buoy: [329, 520], keyring: [282, 520],
+};
 
-  const matRobe = FMAT(art.robe, { rough: 0.72, metal: 0.1 });
-  const matTrim = FMAT(art.trim, { rough: 0.26, metal: 1, env: 1.35, emissive: art.trim, ei: 0.16 });
-  const matSkin = FMAT(art.skin, { rough: 0.8, metal: 0.02, env: 0.6 });
-  const matHair = FMAT(art.hair, { rough: 0.82, metal: 0.05 });
-  const matCloak = FMAT(art.cloak, { rough: 0.85, metal: 0.06, side: THREE.DoubleSide });
+/* 무리별 받침대 색 */
+const PED_STYLE = {
+  me: 0xf0cf8a, core: 0xe2be6c, pally: 0xf0a3c0, haq: 0xa78bfa,
+  cue: 0x8e97d8, misc: 0x6fb4d8,
+};
 
-  /* 다리 (로브 밑으로 보조) */
-  const legGeo = new THREE.CapsuleGeometry(0.075, 0.46, 3, 8);
-  const bootGeo = new THREE.BoxGeometry(0.17, 0.13, 0.29);
-  const matBoot = FMAT(0x1a1622, { rough: 0.6, metal: 0.2 });
-  for (const side of [-1, 1]) {
-    const hip = new THREE.Group();
-    hip.position.set(0.125 * side, 0.62, 0);
-    const leg = new THREE.Mesh(legGeo, matRobe);
-    leg.position.y = -0.24;
-    leg.castShadow = true;
-    hip.add(leg);
-    const boot = new THREE.Mesh(bootGeo, matBoot);
-    boot.position.set(0, -0.5, 0.05);
-    boot.castShadow = true;
-    hip.add(boot);
-    root.add(hip);
-    parts[side < 0 ? "legL" : "legR"] = hip;
-  }
+/* 상태 점 색 */
+const ST_DOT = { working: 0x74f0b4, away: 0x94a6c8, waiting: 0xffc978 };
 
-  /* 로브 스커트 (라테) */
-  const pts = [];
-  pts.push(new THREE.Vector2(0.001, 0.0));
-  pts.push(new THREE.Vector2(0.34, 0.02));
-  pts.push(new THREE.Vector2(0.32, 0.14));
-  pts.push(new THREE.Vector2(0.26, 0.36));
-  pts.push(new THREE.Vector2(0.225, 0.62));
-  pts.push(new THREE.Vector2(0.2, 0.78));
-  const skirt = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), matRobe);
-  skirt.castShadow = true; skirt.receiveShadow = true;
-  root.add(skirt);
+const FIG_TEX = new Map();
+/**
+ * 원화를 <img> 로 직접 디코드해 텍스처로 쓴다.
+ * (TextureLoader 는 로딩 실패를 조용히 삼켜 검은 실루엣만 남기므로 직접 로드·재시도한다)
+ */
+function figTexture(fig) {
+  let t = FIG_TEX.get(fig);
+  if (t) return t;
+  const tex = new THREE.Texture();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.userData.ready = false;
+  tex.userData.waiters = [];
+  FIG_TEX.set(fig, tex);
 
-  /* 로브 밑단 금장 */
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.022, 6, 28), matTrim);
-  hem.rotation.x = Math.PI / 2; hem.position.y = 0.06;
-  root.add(hem);
-  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.62, 0.02), matTrim);
-  placket.position.set(0, 0.42, 0.2);
-  root.add(placket);
-
-  /* 허리 띠 */
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.032, 8, 20), matTrim);
-  belt.rotation.x = Math.PI / 2; belt.position.y = 0.79;
-  root.add(belt);
-
-  /* 몸통 */
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.185, 0.30, 4, 14), matRobe);
-  torso.position.y = 0.99;
-  torso.castShadow = true;
-  root.add(torso);
-  torso.userData.dyn = true;
-  parts.torso = torso;
-
-  /* 어깨 장식 */
-  for (const side of [-1, 1]) {
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), matTrim);
-    sh.position.set(0.2 * side, 1.19, 0);
-    sh.scale.set(1, 0.8, 1);
-    root.add(sh);
-  }
-
-  /* 팔 */
-  const armGeo = new THREE.CapsuleGeometry(0.062, 0.4, 3, 8);
-  for (const side of [-1, 1]) {
-    const piv = new THREE.Group();
-    piv.position.set(0.205 * side, 1.16, 0);
-    const arm = new THREE.Mesh(armGeo, matRobe);
-    arm.position.y = -0.22;
-    arm.castShadow = true;
-    piv.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), matSkin);
-    hand.position.y = -0.46;
-    piv.add(hand);
-    piv.rotation.z = side * 0.09;
-    root.add(piv);
-    parts[side < 0 ? "armL" : "armR"] = piv;
-  }
-
-  /* 망토 */
-  if (art.cape || art.knight || art.apron === undefined) {
-    const capePts = [new THREE.Vector2(0.001, 0.0), new THREE.Vector2(0.34, 0.02), new THREE.Vector2(0.3, 0.3), new THREE.Vector2(0.26, 0.62)];
-    const cape = new THREE.Mesh(new THREE.LatheGeometry(capePts, 16, Math.PI * 0.15, Math.PI * 0.7), matCloak);
-    cape.position.set(0, 0.62, -0.03);
-    cape.castShadow = true;
-    cape.userData.dyn = true;
-    root.add(cape);
-    parts.cape = cape;
-  }
-
-  /* 목 · 머리 */
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), matSkin);
-  neck.position.y = 1.27;
-  root.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.175, 22, 18), matSkin);
-  head.position.y = 1.45;
-  head.scale.set(0.94, 1.06, 0.96);
-  head.castShadow = true;
-  root.add(head);
-  head.userData.dyn = true;
-  parts.head = head;
-
-  /* 머리카락 */
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.178, 20, 16, Math.PI * 0.15, Math.PI * 1.7, 0, Math.PI * 0.55), matHair);
-  hair.position.set(0, 1.47, -0.012);
-  hair.scale.set(1.0, 1.02, 1.02);
-  root.add(hair);
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.34), matHair);
-  fringe.position.set(0, 1.55, -0.02);
-  fringe.rotation.x = -0.28;
-  root.add(fringe);
-
-  /* 눈 (작은 구) */
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), FMAT(0x1d1a26, { rough: 0.3, metal: 0.1 }));
-    eye.position.set(0.065 * side, 1.47, 0.158);
-    root.add(eye);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), FMAT(0xffffff, { emissive: 0xffffff, ei: 0.8, rough: 0.2 }));
-    glint.position.set(0.065 * side + 0.008, 1.478, 0.173);
-    root.add(glint);
-  }
-
-  /* 계급별 장식 */
-  if (art.crown === "sun") {
-    const crown = new THREE.Group();
-    crown.position.y = 1.58;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.026, 8, 24), GOLD_MAT);
-    band.rotation.x = Math.PI / 2; crown.add(band);
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16 + (i % 2) * 0.07, 6), GOLD_MAT);
-      spike.position.set(Math.cos(a) * 0.16, 0.09, Math.sin(a) * 0.16);
-      crown.add(spike);
-    }
-    const jewel = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), FMAT(0xffe6a8, { emissive: 0xffd27a, ei: 2.2, rough: 0.2, metal: 0.6 }));
-    jewel.position.set(0, 0.06, 0.16);
-    crown.add(jewel);
-    root.add(crown);
-    // 후광
-    const halo = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.31, 48), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.32, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    halo.position.set(0, 1.62, -0.22);
-    root.add(halo);
-    parts.halo = halo;
-  }
-  if (art.glasses) {
-    for (const side of [-1, 1]) {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 16), GOLD_MAT);
-      rim.position.set(0.068 * side, 1.47, 0.16);
-      root.add(rim);
-    }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), GOLD_MAT);
-    bridge.position.set(0, 1.47, 0.165);
-    root.add(bridge);
-  }
-  if (art.headset) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.018, 6, 24, Math.PI), GOLD_MAT);
-    band.position.y = 1.47; band.rotation.y = Math.PI / 2; band.rotation.z = Math.PI / 2;
-    root.add(band);
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), FMAT(0xa78bfa, { emissive: 0xa78bfa, ei: 1.6, rough: 0.3, metal: 0.5 }));
-      ear.position.set(0.175 * side, 1.47, 0);
-      ear.rotation.z = Math.PI / 2;
-      root.add(ear);
-    }
-  }
-  if (art.knight) {
-    /* 수호기사 견갑 + 흉갑 + 문장 */
-    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), FMAT(art.trim, { rough: 0.3, metal: 0.95, env: 1.3 }));
-    plate.position.y = 1.13; plate.scale.set(1.02, 0.8, 0.9);
-    plate.rotation.x = Math.PI;
-    root.add(plate);
-    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.06, 6), FMAT(art.crest, { emissive: art.crest, ei: 1.4, rough: 0.3, metal: 0.7, side: THREE.DoubleSide }));
-    crest.position.set(0, 1.05, 0.19);
-    root.add(crest);
-    const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), FMAT(art.trim, { rough: 0.28, metal: 0.98, env: 1.3 }));
-    shoulderL.position.set(-0.21, 1.19, 0); shoulderL.rotation.z = 0.4;
-    root.add(shoulderL);
-    const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.21; shoulderR.rotation.z = -0.4;
-    root.add(shoulderR);
-  }
-  if (art.apron) {
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.03), FMAT(0x2f5c48, { rough: 0.7, metal: 0.1 }));
-    apron.position.set(0, 0.66, 0.19);
-    apron.rotation.x = -0.06;
-    root.add(apron);
-    const trimLine = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.03, 0.032), FMAT(0xf0a3c0, { emissive: 0xf0a3c0, ei: 0.6, rough: 0.4, metal: 0.4 }));
-    trimLine.position.set(0, 0.86, 0.195);
-    root.add(trimLine);
-  }
-  if (art.hood) {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.215, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.72), matRobe);
-    hood.position.y = 1.47;
-    hood.scale.set(1, 1.1, 1.05);
-    root.add(hood);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), FMAT(0x0d0b12, { rough: 1, metal: 0 }));
-    face.position.set(0, 1.44, 0.075);
-    root.add(face);
-  }
-  if (art.ring) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.02, 6, 28), FMAT(art.accent, { emissive: art.accent, ei: 1.8, rough: 0.3, metal: 0.7 }));
-    ring.position.y = 0.95; ring.rotation.x = Math.PI / 2 + 0.15;
-    root.add(ring);
-    parts.orbit = ring;
-  }
-
-  /* 아티팩트 — 지팡이/붓/열쇠 */
-  if (art.staff === "quill") {
-    const staff = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.15, 8), GOLD_MAT);
-    rod.position.y = 0.05; staff.add(rod);
-    const feather = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 8), FMAT(0x9ff5cf, { emissive: 0x34d399, ei: 1.2, rough: 0.4, metal: 0.3 }));
-    feather.position.y = 0.72; staff.add(feather);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), FMAT(0xc9ffe9, { emissive: 0x9ff5cf, ei: 2.2, rough: 0.2 }));
-    gem.position.y = 0.54; staff.add(gem);
-    staff.position.set(0.3, 0.62, 0.06);
-    staff.rotation.z = 0.08;
-    root.add(staff);
-  }
-  if (art.staff === "cursor") {
-    const staff = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 1.1, 8), GOLD_MAT);
-    rod.position.y = 0.05; staff.add(rod);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), FMAT(0xbfd0ff, { emissive: 0x8e97d8, ei: 1.8, rough: 0.25, metal: 0.4 }));
-    arrow.position.y = 0.7; arrow.rotation.y = Math.PI / 4;
-    staff.add(arrow);
-    staff.position.set(0.3, 0.62, 0.05);
-    staff.rotation.z = 0.06;
-    root.add(staff);
-  }
-  if (art.brush) {
-    const board = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 14), FMAT(0xe8d9b0, { rough: 0.6 }));
-    board.position.set(-0.3, 0.98, 0.1);
-    board.rotation.set(0.5, 0, 0.3);
-    root.add(board);
-    const cols = [0xf0a3c0, 0x9ff5cf, 0xffd98a];
-    cols.forEach((c, i) => {
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), FMAT(c, { emissive: c, ei: 0.9, rough: 0.5 }));
-      blob.position.set(-0.33 + i * 0.06, 1.0 + (i % 2) * 0.02, 0.12);
-      root.add(blob);
-    });
-    const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.34, 6), GOLD_MAT);
-    brush.position.set(0.28, 0.95, 0.08); brush.rotation.z = -0.25;
-    root.add(brush);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), FMAT(0xf0a3c0, { emissive: 0xff9ec4, ei: 1.5, rough: 0.3 }));
-    tip.position.set(0.33, 1.12, 0.1);
-    root.add(tip);
-  }
-  if (art.key) {
-    const key = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 8), GOLD_MAT);
-    key.add(shaft);
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 6, 18), GOLD_MAT);
-    bow.position.y = 0.24; key.add(bow);
-    for (const dx of [-0.05, 0.05]) {
-      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03), GOLD_MAT);
-      tooth.position.set(dx, -0.19, 0); key.add(tooth);
-    }
-    key.position.set(0, 0.95, 0.22);
-    key.rotation.z = 0.5;
-    root.add(key);
-  }
-
-  /* 정적 파트를 재질별로 병합 (드로우콜 절감) */
-  (function bakeFigure() {
-    const buckets = new Map();
-    const picked = [];
-    for (const ch of [...root.children]) {
-      if (!ch.isMesh || ch.userData.dyn) continue;
-      const key = ch.material.uuid;
-      if (!buckets.has(key)) buckets.set(key, { mat: ch.material, geos: [], cast: false });
-      const b = buckets.get(key);
-      const g = ch.geometry.clone();
-      g.applyMatrix4(ch.matrix);
-      b.geos.push(g.index ? g.toNonIndexed() : g);
-      b.cast = b.cast || ch.castShadow;
-      picked.push(ch);
-    }
-    const made = [];
-    for (const { mat, geos } of buckets.values()) {
-      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
-      if (!merged) return;
-      const m = new THREE.Mesh(merged, mat);
-      m.castShadow = false;
-      made.push(m);
-    }
-    for (const ch of picked) root.remove(ch);
-    for (const m of made) root.add(m);
-  })();
-
-  root.userData.agentId = id;
-  root.userData.parts = parts;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
-  return root;
+  const load = (attempt) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      tex.image = img;
+      tex.needsUpdate = true;
+      tex.userData.ready = true;
+      tex.userData.waiters.forEach((fn) => fn());
+      tex.userData.waiters.length = 0;
+    };
+    img.onerror = () => {
+      if (attempt < 3) setTimeout(() => load(attempt + 1), 400 * (attempt + 1));
+      else console.warn("[sanctum] 피규어 원화 로드 실패:", fig);
+    };
+    img.src = `v3/img/${fig}.webp`;
+  };
+  load(0);
+  return tex;
 }
 
+function onFigReady(tex, fn) {
+  if (tex.userData.ready) fn();
+  else tex.userData.waiters.push(fn);
+}
 
+const BADGE_TEX = new Map();
+function badgeTexture(n) {
+  if (BADGE_TEX.has(n)) return BADGE_TEX.get(n);
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const x = c.getContext("2d");
+  x.clearRect(0, 0, 96, 96);
+  const r = 22;
+  x.beginPath();
+  x.moveTo(6 + r, 6);
+  x.arcTo(90, 6, 90, 90, r);
+  x.arcTo(90, 90, 6, 90, r);
+  x.arcTo(6, 90, 6, 6, r);
+  x.arcTo(6, 6, 90, 6, r);
+  x.closePath();
+  x.fillStyle = "rgba(9,12,20,.88)";
+  x.fill();
+  x.lineWidth = 4;
+  x.strokeStyle = "rgba(226,190,108,.92)";
+  x.stroke();
+  x.fillStyle = "#f1d69a";
+  x.font = "700 48px system-ui, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(String(n), 48, 51);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  BADGE_TEX.set(n, t);
+  return t;
+}
+
+/**
+ * 2.5D 피규어 스탠디.
+ * 원화(매트 레진 질감)를 그대로 살린 평면 피규어를 카메라 쪽으로 부드럽게 돌리고,
+ * 발밑에 3D 원형 받침대·상태 점·접지 그림자를 붙인다.
+ */
+function buildStandee(def, h) {
+  const fig = FIG_META[def.fig] ? def.fig : "pally";
+  const art = FIG_ART[fig] || FIG_ART.pally;
+  const [iw, ih] = FIG_META[fig];
+  const aspect = iw / ih;
+
+  const root = new THREE.Group();
+  const parts = {};
+  const isMe = def.id === ME.id;
+
+  const bodyH = h * 0.95;
+  const bodyW = bodyH * aspect;
+  const pedR = Math.max(h * 0.19, bodyW * 0.38);
+  const pedH = h * 0.05;
+
+  /* ── 바닥 접지 그림자와 어우러지는 3D 받침대 ── */
+  const pedCol = isMe ? PED_STYLE.me : (PED_STYLE[def.group] || PED_STYLE.misc);
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(pedR, pedR * 1.12, pedH, 32, 1),
+    FMAT(pedCol, { rough: 0.34, metal: 0.82, env: 1.15, emissive: pedCol, ei: 0.06 })
+  );
+  ped.position.y = pedH / 2;
+  root.add(ped);
+
+  const inset = new THREE.Mesh(
+    new THREE.CylinderGeometry(pedR * 0.9, pedR * 0.9, pedH * 0.3, 32, 1),
+    FMAT(0x151b28, { rough: 0.55, metal: 0.4, env: 0.8 })
+  );
+  inset.position.y = pedH * 0.92;
+  root.add(inset);
+
+  const rimMat = new THREE.MeshBasicMaterial({ color: art.accent, transparent: true, opacity: 0.72 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(pedR * 0.995, h * 0.008, 6, 44), rimMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = pedH;
+  root.add(rim);
+  parts.rim = rim;
+
+  /* 받침대 위를 도는 빛의 고리 */
+  const orbitMat = new THREE.MeshBasicMaterial({
+    color: art.glow, transparent: true, opacity: 0.30, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const orbit = new THREE.Mesh(new THREE.RingGeometry(pedR * 0.72, pedR * 1.02, 40), orbitMat);
+  orbit.rotation.x = -Math.PI / 2;
+  orbit.position.y = pedH + h * 0.004;
+  root.add(orbit);
+  parts.orbit = orbit;
+
+  /* 상태 점 — 받침대 앞쪽에 떠 있는 작은 등불 */
+  const dotMat = new THREE.MeshBasicMaterial({ color: ST_DOT[def.status] || ST_DOT.waiting });
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(h * 0.032, 12, 10), dotMat);
+  dot.position.set(0, pedH + h * 0.03, pedR * 0.88);
+  dot.userData.baseY = dot.position.y;
+  root.add(dot);
+  parts.dot = dot;
+
+  /* ── 카메라를 향하는 빌보드 + 흔들림용 몸통 ── */
+  const bill = new THREE.Group();
+  bill.position.y = pedH;
+  bill.rotation.x = -0.04;
+  root.add(bill);
+  const body = new THREE.Group();
+  bill.add(body);
+  parts.bill = bill;
+  parts.body = body;
+
+  const tex = figTexture(fig);
+  const geo = new THREE.PlaneGeometry(bodyW, bodyH, 1, 1);
+  geo.translate(0, bodyH / 2, 0);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, alphaTest: 0.42, depthWrite: true,
+    side: THREE.DoubleSide, toneMapped: false, color: 0xffffff,
+  });
+  const plane = new THREE.Mesh(geo, mat);
+  plane.castShadow = false;
+  plane.receiveShadow = false;
+  plane.visible = !!tex.userData.ready;
+  onFigReady(tex, () => { plane.visible = true; });
+  body.add(plane);
+  parts.plane = plane;
+
+  /* ── 호기 배지 (#1 ~ #5) ── */
+  if (def.inst) {
+    const bm = new THREE.SpriteMaterial({ map: badgeTexture(def.inst), transparent: true, depthWrite: false });
+    const badge = new THREE.Sprite(bm);
+    badge.scale.setScalar(h * 0.19);
+    badge.position.set(0, pedH + bodyH + h * 0.10, 0);
+    root.add(badge);
+    parts.badge = badge;
+  }
+
+  /* ── 회장(플레이어)만: 머리 위 금빛 왕관 고리 ── */
+  if (isMe) {
+    const crown = new THREE.Mesh(
+      new THREE.TorusGeometry(h * 0.12, h * 0.008, 6, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = pedH + bodyH * 1.0 + h * 0.03;
+    root.add(crown);
+    parts.crown = crown;
+  }
+
+  root.userData.agentId = def.id;
+  root.userData.parts = parts;
+  return root;
+}
 function shadowTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 64;
   const x = c.getContext("2d");
@@ -1582,13 +1481,10 @@ function shadowTexture() {
 const SHADOW_TEX = shadowTexture();
 
 const chars = new Map();   // id → {def, root, shadow, pos, ...}
-const FIG_LOCAL_H = 1.62;
 
 function spawnChar(def, isPlayer = false) {
   const h = isPlayer ? 3.15 : 2.72;
-  const art = FIG_ART[def.fig] || FIG_ART.pally;
-  const root = buildFigure(art, def.id);
-  root.scale.setScalar(h / FIG_LOCAL_H);
+  const root = buildStandee(def, h);
 
   const fac = FACILITIES[def.planet][0];
   const fw = facilityWorld.get(`${def.planet}:${fac.id}`);
@@ -1606,7 +1502,7 @@ function spawnChar(def, isPlayer = false) {
     def, root, sprite: root, shadow, isPlayer, h,
     pos: start.clone(), path: [], wait: Date.now() + rand(500, 6000),
     speed: isPlayer ? 9 : rand(2.2, 3.1), bobT: rand(0, 6), moving: false,
-    walkPhase: rand(0, 6), facing: Math.PI,
+    walkPhase: rand(0, 6), facing: Math.PI, lastDot: def.status || "waiting",
   };
   chars.set(def.id, rec);
   return rec;
@@ -2146,10 +2042,14 @@ let frameNo = 0;
 const timer = new THREE.Timer();
 timer.connect(document);
 function placeSprite(rec, t) {
-  const bob = rec.moving ? Math.abs(Math.sin(rec.walkPhase)) * 0.055 : Math.sin(t * 1.5 + rec.bobT) * 0.022;
+  const moving = rec.moving;
+  // 통통 바운스 — 걸을 때는 발끝으로 탄동하듯, 서 있을 때는 숨쉬듯
+  const bob = moving ? Math.abs(Math.sin(rec.walkPhase)) * 0.10 : Math.sin(t * 1.5 + rec.bobT) * 0.028;
   rec.root.position.set(rec.pos.x, rec.pos.y + bob, rec.pos.z);
   rec.shadow.position.set(rec.pos.x, rec.pos.y + 0.035, rec.pos.z);
-  // 부드럽게 방향 전환
+  rec.shadow.scale.setScalar(moving ? 1.0 : 0.94 + Math.sin(t * 1.5 + rec.bobT) * 0.03);
+
+  // 이동 방향으로 부드럽게 회전
   let d = rec.facing - rec.root.rotation.y;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
@@ -2157,24 +2057,31 @@ function placeSprite(rec, t) {
 
   const P = rec.root.userData.parts;
   if (!P) return;
-  const moving = rec.moving;
-  const sw = moving ? Math.sin(rec.walkPhase) * 0.62 : 0;
-  if (P.legL) {
-    P.legL.rotation.x = sw;
-    P.legR.rotation.x = -sw;
-    P.armL.rotation.x = -sw * 0.55;
-    P.armR.rotation.x = sw * 0.55;
-    P.armL.rotation.z = 0.09 + (moving ? 0.04 : 0);
-    P.armR.rotation.z = -0.09 - (moving ? 0.04 : 0);
+
+  // 2.5D 피규어는 항상 카메라를 부드럽게 바라본다 (루트 회전을 상쇄)
+  const want = Math.atan2(camera.position.x - rec.pos.x, camera.position.z - rec.pos.z) - rec.root.rotation.y;
+  let bd = want - P.bill.rotation.y;
+  while (bd > Math.PI) bd -= Math.PI * 2;
+  while (bd < -Math.PI) bd += Math.PI * 2;
+  P.bill.rotation.y += bd * 0.22;
+
+  // 걷기: 좌우로 기우뚱 + 스쿼시·스트레치
+  const sway = moving ? Math.sin(rec.walkPhase) * 0.085 : Math.sin(t * 1.2 + rec.bobT) * 0.014;
+  P.body.rotation.z += (sway - P.body.rotation.z) * 0.25;
+  const squash = moving ? 1 + Math.sin(rec.walkPhase * 2) * 0.03 : 1 + Math.sin(t * 1.9 + rec.bobT) * 0.008;
+  P.body.scale.set(1 - (squash - 1) * 0.6, squash, 1);
+
+  // 상태 점 색 동기화 (근무 중 / 자리비움 / 연동 대기)
+  const st = statusOf(rec.def.id);
+  if (st !== rec.lastDot) {
+    rec.lastDot = st;
+    if (P.dot) P.dot.material.color.setHex(ST_DOT[st] || ST_DOT.waiting);
   }
-  // 숨쉬기
-  const breathe = 1 + Math.sin(t * 1.9 + rec.bobT) * 0.014;
-  P.torso.scale.set(1, breathe, 1);
-  P.head.position.y = 1.45 + Math.sin(t * 1.9 + rec.bobT) * 0.008;
-  if (P.head) P.head.rotation.y = moving ? Math.sin(rec.walkPhase * 0.5) * 0.1 : Math.sin(t * 0.7 + rec.bobT) * 0.25;
-  if (P.cape) P.cape.rotation.x = moving ? -0.06 + Math.sin(rec.walkPhase * 2) * 0.04 : 0;
-  if (P.halo) P.halo.rotation.z += 0.004;
-  if (P.orbit) P.orbit.rotation.z += 0.01;
+
+  if (P.dot) P.dot.position.y = (P.dot.userData.baseY ?? P.dot.position.y) + Math.sin(t * 2.4 + rec.bobT) * 0.012;
+  if (P.orbit) P.orbit.material.opacity = 0.22 + Math.sin(t * 1.7 + rec.bobT) * 0.10;
+  if (P.rim) P.rim.material.opacity = 0.6 + Math.sin(t * 2 + rec.bobT) * 0.14;
+  if (P.crown) P.crown.rotation.z += 0.01;
 }
 
 function animate() {
