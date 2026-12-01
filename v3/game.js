@@ -38,7 +38,7 @@ const PLANETS = {
   sun:     { name: "창조자 행성", color: 0xe2be6c, ground: 0x7a5c24, pos: new THREE.Vector3(0, 0, 0),      r: 26 },
   knights: { name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x24304a, pos: new THREE.Vector3(-64, 3.5, -18), r: 18 },
   art:     { name: "조형술사 행성", color: 0xf0a3c0, ground: 0x46284a, pos: new THREE.Vector3(62, 4.5, -16),  r: 16 },
-  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2b2550, pos: new THREE.Vector3(2, 21, -84),     r: 21 },
+  spirit:  { name: "정령단 행성", color: 0xa78bfa, ground: 0x2b2550, pos: new THREE.Vector3(2, 24, -98),     r: 21 },
 };
 
 const FACILITIES = {
@@ -888,7 +888,8 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 
-const cam = { yaw: 0.12, pitch: 0.58, dist: 46, tx: 0, ty: 0, tz: 0 };
+const PORTRAIT = innerWidth / innerHeight < 0.9;
+const cam = { yaw: 0.12, pitch: PORTRAIT ? 0.5 : 0.56, dist: PORTRAIT ? 58 : 46, tx: 0, ty: 0, tz: 0 };
 const camTarget = new THREE.Vector3();
 
 let drag = null;
