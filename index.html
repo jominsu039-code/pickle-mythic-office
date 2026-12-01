@@ -15,8 +15,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0d16'/%3E%3Cpath d='M32 12l3.6 12.4L48 32l-12.4 3.6L32 48l-3.6-12.4L16 32l12.4-7.6z' fill='%23e2be6c'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-<link rel="stylesheet" href="v3/game.css?v=19" />
+<!-- 웹폰트는 '막지 않는' 방식으로: 없거나 느리면 시스템 폰트로 즉시 뜬다 (오프라인 APK 대비) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" media="print" onload="this.media='all'" />
+<link rel="stylesheet" href="v3/game.css?v=20" />
 <!-- three.js 0.187 은 저장소 안에 내장했다(v3/vendor). CDN·비행기모드에서도 3D 가 뜬다. -->
 <script type="importmap">
 { "imports": {
@@ -46,12 +47,17 @@
     <div class="pills">
       <span class="pill"><i class="dot"></i>근무 <b id="cWork">–</b></span>
       <span class="pill"><i class="dot wait"></i>대기 <b id="cWait">–</b></span>
+      <span class="pill combat"><i class="dot"></i>처치 <b id="cKills">0</b> · <b id="cLv">Lv.1</b></span>
     </div>
   </div>
 
   <!-- 우상단 -->
   <div class="hud-top-right">
     <button class="hbtn on" id="chatMode" type="button"><span>수다모드</span><b>ON</b></button>
+    <button class="hbtn" id="btnQuality" type="button" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.4"/></svg>
+      <span>화질</span>
+    </button>
     <button class="hbtn" id="btnDrawer" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       <span>구성원</span>
@@ -60,6 +66,15 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 007 0l2-2a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-2 2a5 5 0 007 7l1-1"/></svg>
       <span>연동</span>
     </button>
+  </div>
+
+  <!-- 화질 메뉴 (HUD) -->
+  <div class="qpanel" id="qPanel" hidden role="dialog" aria-label="화질 설정">
+    <div class="qp-head"><b>화질</b><span id="qNow">고화질</span></div>
+    <button type="button" data-q="high"><b>고화질</b><small>2.5× · 그림자 2048 · 블룸</small></button>
+    <button type="button" data-q="balanced"><b>균형</b><small>1.75× · 그림자 1536</small></button>
+    <button type="button" data-q="saver"><b>절전</b><small>1.0× · 그림자 1024</small></button>
+    <p class="qp-foot" id="qInfo">기기 픽셀비율 <b>—</b></p>
   </div>
 
   <!-- 상호작용 카드 -->
@@ -97,11 +112,12 @@
 
   <div class="zone-banner" id="zoneBanner">창조자 행성<span>성좌 회의 제단 · 별빛 분수대</span></div>
 
-  <div class="hint-bar">드래그로 시점 회전 · <b>WASD</b> 이동 · <b>Shift</b> 질주 · 휠/핀치 확대 · 가까이 가면 <b>대화</b></div>
+  <div class="hint-bar">드래그로 시점 회전 · <b>WASD</b> 이동 · <b>Shift</b> 질주 · 수다모드 <b>ON</b> 이면 손을 때도 스스로 사냥·레벨업 · 휠/핀치 확대</div>
 </div>
 
 <div id="bubbles"></div>
 <div id="labels"></div>
+<div id="fx" aria-hidden="true"></div>
 
 <!-- 구성원 드로어 -->
 <aside class="drawer" id="drawer">
@@ -202,6 +218,6 @@
   </div>
 </div>
 
-<script type="module" src="v3/game.js?v=91"></script>
+<script type="module" src="v3/game.js?v=93"></script>
 </body>
 </html>

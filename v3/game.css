@@ -79,6 +79,33 @@ img{display:block;max-width:100%}
 .hbtn.on b{color:#eafff7}
 .hbtn b{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--ink-3)}
 
+/* ───────── 화질 메뉴 (v8) ───────── */
+.qpanel{
+  position:absolute;right:14px;top:66px;z-index:22;width:216px;
+  padding:10px;border-radius:16px;
+  background:linear-gradient(170deg,rgba(21,28,46,.97),rgba(9,13,23,.97));
+  box-shadow:0 26px 54px -26px #000, inset 0 0 0 1px var(--line);
+  backdrop-filter:blur(14px);
+}
+.qpanel[hidden]{display:none}
+.qp-head{display:flex;align-items:baseline;justify-content:space-between;padding:1px 4px 8px}
+.qp-head b{font-size:11px;letter-spacing:.14em;color:var(--gold-deep);font-weight:800}
+.qp-head span{font-size:11px;font-weight:800;color:var(--gold-2)}
+.qpanel button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;
+  padding:9px 10px;margin-bottom:5px;border-radius:11px;text-align:left;
+  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--line-soft);
+}
+.qpanel button b{font-size:12px;font-weight:800;color:#f2ecdf}
+.qpanel button small{font-size:9.5px;font-weight:600;color:var(--ink-3);letter-spacing:0}
+.qpanel button.on{background:linear-gradient(140deg,rgba(226,190,108,.22),rgba(70,52,18,.34));box-shadow:inset 0 0 0 1px rgba(226,190,108,.6)}
+.qpanel button.on b{color:var(--gold-2)}
+.qp-foot{margin:4px 4px 0;font-size:9px;color:var(--ink-3);line-height:1.35}
+.qp-foot b{color:var(--ink-2)}
+.pill.combat{background:rgba(28,16,44,.8);box-shadow:inset 0 0 0 1px rgba(167,139,250,.3)}
+.pill.combat .dot{background:var(--violet);box-shadow:0 0 7px rgba(167,139,250,.9)}
+.pill.combat b{color:#e7dcff}
+
 /* ───────── 하단 안내 · 컨트롤 ───────── */
 .hint-bar{
   position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
@@ -171,6 +198,42 @@ img{display:block;max-width:100%}
 .nametag[data-st="working"] .stdot{background:var(--work);box-shadow:0 0 6px rgba(63,214,160,.85)}
 .nametag[data-st="away"] .stdot{background:var(--away)}
 .nametag.on{opacity:1}
+.nametag .lv{
+  font-size:8px;font-weight:900;letter-spacing:.02em;color:#1a1204;
+  background:linear-gradient(150deg,#ffe9b0,#d9a94e);border-radius:999px;padding:1px 4px;margin-left:2px;
+}
+.nametag .hpbar{display:block;width:20px;height:3px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.nametag .hpbar s{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff8a8a,#ffd0a0)}
+.nametag .lv.up{animation:lvpop .7s ease-out}
+@keyframes lvpop{0%{transform:scale(2.1);background:#a9ffd8;color:#06301f}60%{transform:scale(.92)}100%{transform:scale(1)}}
+
+/* ── 전투: 적 이름표·체력 · 데미지 숫자 · 레벨업 (v8) ── */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
+.dmg{
+  position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:13px;font-weight:900;letter-spacing:-.02em;
+  color:#fff2be;text-shadow:0 2px 8px rgba(0,0,0,.9),0 0 12px rgba(255,214,120,.55);
+  will-change:transform,opacity;pointer-events:none;
+}
+.dmg.crit{font-size:18px;color:#ffd76a}
+.dmg.hurt{color:#ff9a9a;text-shadow:0 2px 8px rgba(0,0,0,.9),0 0 10px rgba(255,90,90,.5)}
+.dmg.exp{color:#8ef0c8;font-size:11px}
+.etag{
+  position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;gap:2px;opacity:0;transition:opacity .18s;
+}
+.etag.on{opacity:1}
+.etag b{font-size:8.5px;font-weight:800;color:#e8d6ff;background:rgba(18,10,30,.8);
+  border-radius:999px;padding:2px 6px;box-shadow:inset 0 0 0 1px rgba(167,139,250,.4);white-space:nowrap}
+.etag i{display:block;width:34px;height:3px;border-radius:2px;background:rgba(10,6,18,.85);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.etag i s{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7b7b,#ffb36b);transition:width .12s linear}
+/* 레벨업 광선 */
+.levelup{
+  position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;
+  font-size:12px;font-weight:900;color:#0b2c1e;background:linear-gradient(150deg,#c7ffe1,#34d399);
+  padding:3px 9px;border-radius:999px;box-shadow:0 0 24px rgba(52,211,153,.8);
+  animation:lvrise 2.6s ease-out forwards;
+}
+@keyframes lvrise{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}10%{opacity:1;transform:translate(-50%,-80%) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
 
 /* ───────── 상호작용 카드 ───────── */
 .talkcard{
@@ -351,6 +414,8 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center;text-decor
   .hbtn svg{width:17px;height:17px}
   #btnDrawer span, #btnConnect span{display:none}
   #btnDrawer, #btnConnect{width:44px;padding:0;justify-content:center}
+  #btnQuality{width:44px;padding:0;justify-content:center}
+  #btnQuality span{display:none}
   .hint-bar{display:none}
   .talkcard{bottom:170px;width:min(94vw,400px)}
   .bub{max-width:132px;font-size:10.5px;padding:6px 8px 7px}
@@ -379,6 +444,10 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center;text-decor
   .hbtn svg{width:16px;height:16px}
   #btnDrawer span,#btnConnect span{display:none}
   #btnDrawer,#btnConnect{width:40px;padding:0;justify-content:center}
+  #btnQuality{width:40px;padding:0;justify-content:center}
+  #btnQuality span{display:none}
+  .qpanel{right:calc(10px + env(safe-area-inset-right));top:calc(50px + env(safe-area-inset-top));width:196px;padding:8px}
+  .qpanel button{padding:7px 9px}
   #chatMode{padding:0 9px;font-size:10px;gap:5px}
   #chatMode b{font-size:9px}
 

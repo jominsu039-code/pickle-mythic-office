@@ -1225,10 +1225,162 @@ function cascade(base, mats) {
   return 11.2;
 }
 
+/* ═══════════════════════════════════════════ 결투 아레나 (v8 · 전투 구역)
+   외곽 위성섬의 중심 — 12개 오벨리스크가 둘러싼 원형 투기장.
+   가운데 보랏빛 룬 원이 돌고, 네 모서리 화로가 타오른다. */
+function arena(base, mats) {
+  const B = bk();
+  const R = rng(9817);
+  /* 바닥 — 2단 원형 투기장 */
+  B["terrace"].push(put(new THREE.CylinderGeometry(15.0, 15.5, 0.34, 96), 0, 0.17, 0));
+  B["brass"].push(put(ring(15.0, 0.07, 96), 0, 0.35, 0, Math.PI / 2));
+  B["stone"].push(put(new THREE.CylinderGeometry(12.6, 12.8, 0.10, 96), 0, 0.39, 0));
+  B["brass"].push(put(ring(12.6, 0.05, 96), 0, 0.45, 0, Math.PI / 2));
+  B["brass"].push(put(ring(6.4, 0.04, 80), 0, 0.46, 0, Math.PI / 2));
+  B["brass"].push(put(ring(2.2, 0.03, 64), 0, 0.46, 0, Math.PI / 2));
+
+  /* 16갈래 룬 눈금 */
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const len = i % 4 === 0 ? 4.6 : 2.6;
+    B["gold"].push(put(new THREE.BoxGeometry(0.07, 0.02, len), Math.cos(a) * (len / 2 + 3.2), 0.47, Math.sin(a) * (len / 2 + 3.2), 0, -a, 0));
+  }
+
+  /* 오벨리스크 12개 — 대리석 받침 + 청동 기둥 + 수정 끝 */
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.26;
+    const px = Math.cos(a) * 13.4, pz = Math.sin(a) * 13.4;
+    B["marble"].push(put(new THREE.BoxGeometry(1.30, 0.55, 1.30), px, 0.60, pz, 0, -a, 0));
+    B["bronze"].push(put(new THREE.CylinderGeometry(0.30, 0.42, 4.6, 4), px, 3.10, pz, 0, -a, 0));
+    B["gold"].push(put(new THREE.TorusGeometry(0.38, 0.05, 4, 4), px, 5.30, pz, Math.PI / 2, 0, -a));
+    B["crystalPink"].push(put(crystalShape(0.30, 1.5), px, 6.15, pz));
+    B[G(0xc9a6ff, 1.5)].push(put(new THREE.OctahedronGeometry(0.16, 0), px, 6.35, pz, 0, R() * 3, 0));
+  }
+
+  /* 네 모서리 화로 */
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.8;
+    const px = Math.cos(a) * 9.6, pz = Math.sin(a) * 9.6;
+    B["bronze"].push(put(new THREE.CylinderGeometry(0.20, 0.30, 1.30, 8), px, 0.65, pz));
+    B["brass"].push(put(lathe([[0.10, 0], [0.70, 0.10], [0.86, 0.42], [0.70, 0.46], [0.10, 0.40]], 18), px, 1.30, pz));
+    B[G(0xffb066, 2.0)].push(put(new THREE.ConeGeometry(0.34, 0.95, 7), px, 2.05, pz));
+    B[G(0xffe0a0, 2.6)].push(put(new THREE.ConeGeometry(0.18, 0.60, 6), px, 2.10, pz));
+  }
+
+  /* 깨진 아치 2기 */
+  for (const s of [-1, 1]) {
+    B["marble"].push(put(new THREE.TorusGeometry(4.0, 0.42, 8, 24, Math.PI * 0.78), s * 5.2, 4.4, -11.0, 0, 0, s * 0.35));
+    B["marble"].push(put(new THREE.BoxGeometry(1.25, 4.4, 1.25), s * 8.6, 2.2, -11.0, 0, 0, 0));
+    B["marble"].push(put(new THREE.BoxGeometry(1.25, 4.4, 1.25), s * 1.9, 2.2, -11.0));
+  }
+
+  /* 관중석 — 8개 돌 벤치 */
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.13;
+    const px = Math.cos(a) * 17.6, pz = Math.sin(a) * 17.6;
+    B["stone"].push(put(new THREE.BoxGeometry(3.6, 0.24, 1.10), px, 0.70, pz, 0, -a, 0));
+    B["stone"].push(put(new THREE.BoxGeometry(3.6, 0.70, 0.28), px, 0.35, pz, 0, -a, 0));
+  }
+
+  /* 깃발 4기 */
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 1.55;
+    const px = Math.cos(a) * 16.2, pz = Math.sin(a) * 16.2;
+    B["iron"].push(put(new THREE.CylinderGeometry(0.07, 0.09, 6.2, 6), px, 3.1, pz));
+    B["gold"].push(put(new THREE.SphereGeometry(0.13, 8, 6), px, 6.25, pz));
+    B["cloth"].push(put(new THREE.PlaneGeometry(1.5, 1.05), px + Math.cos(a + 1.57) * 0.78, 5.35, pz + Math.sin(a + 1.57) * 0.78, 0, -a, 0));
+  }
+
+  bakeGroup(base, B, mats, true);
+
+  /* 도는 룬 원반 (동적) */
+  const rune = new THREE.Mesh(merge([
+    put(ring(6.1, 0.035, 80), 0, 0, 0, Math.PI / 2),
+    put(ring(4.9, 0.02, 72), 0, 0, 0, Math.PI / 2),
+    ...[0, 1, 2, 3, 4, 5].map((i) => put(new THREE.BoxGeometry(0.10, 0.02, 2.2), Math.cos((i / 6) * Math.PI * 2) * 5.5, 0, Math.sin((i / 6) * Math.PI * 2) * 5.5, 0, -(i / 6) * Math.PI * 2, 0)),
+  ]), mats.goldBright);
+  rune.position.y = 0.50;
+  rune.rotation.x = 0;
+  base.add(rune);
+  anim(base, rune, "spin", { sp: 0.16 });
+
+  const halo = new THREE.Mesh(new THREE.RingGeometry(3.6, 6.2, 64), new THREE.MeshBasicMaterial({
+    color: 0x9a6cff, transparent: true, opacity: 0.20, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.52;
+  base.add(halo);
+  anim(base, halo, "pulse", { amp: 0.07, speed: 1.3 });
+  const l = new THREE.PointLight(0xa678ff, 70, 34, 2);
+  l.position.y = 3.0; base.add(l);
+  anim(base, l, "flickerLight", { base: 70, amp: 26 });
+  return 15.0;
+}
+
+/* ═══════════════════════════════════════════ 별빛 수련장 (v8)
+   목재 마루 · 기와 지붕 · 나무 허수아비 3기 · 무기 걸이. */
+function dojo(base, mats) {
+  const B = bk();
+  /* 마루 */
+  B["wood"].push(put(new THREE.BoxGeometry(20.0, 0.42, 13.0), 0, 0.21, 0));
+  for (let i = 0; i < 11; i++) {
+    B["bronze"].push(put(new THREE.BoxGeometry(0.06, 0.02, 12.6), -9.4 + i * 1.88, 0.43, 0));
+  }
+  B["bronze"].push(put(new THREE.BoxGeometry(20.2, 0.10, 0.16), 0, 0.36, 6.45));
+  B["bronze"].push(put(new THREE.BoxGeometry(20.2, 0.10, 0.16), 0, 0.36, -6.45));
+
+  /* 지붕 기둥 4 + 기와 지붕 */
+  for (const [px, pz] of [[-7.4, -3.4], [7.4, -3.4], [-7.4, 3.4], [7.4, 3.4]]) {
+    B["wood"].push(put(new THREE.CylinderGeometry(0.24, 0.28, 5.6, 8), px, 3.0, pz));
+    B["bronze"].push(put(new THREE.CylinderGeometry(0.34, 0.30, 0.16, 8), px, 0.52, pz));
+  }
+  B["roofTile"].push(put(new THREE.ConeGeometry(10.6, 2.5, 4, 1), 0, 7.0, 0, 0, Math.PI / 4, 0));
+  B["roofTile"].push(put(new THREE.ConeGeometry(8.2, 1.1, 4, 1), 0, 8.3, 0, 0, Math.PI / 4, 0));
+  B["gold"].push(put(new THREE.CylinderGeometry(0.12, 0.12, 0.20, 8), 0, 8.9, 0));
+  B[G(0xffd79a, 1.8)].push(put(new THREE.SphereGeometry(0.20, 10, 8), 0, 9.1, 0));
+
+  /* 허수아비 3기 — 나무 기둥 + 팔 + 짚 머리 + 과녁 */
+  for (const [dx, dz] of [[-5.6, 4.6], [0.2, 5.0], [5.8, 4.4]]) {
+    B["wood"].push(put(new THREE.CylinderGeometry(0.13, 0.16, 2.5, 7), dx, 1.65, dz));
+    B["wood"].push(put(new THREE.CylinderGeometry(0.10, 0.10, 2.0, 6), dx, 2.35, dz, 0, 0, Math.PI / 2));
+    B["bronze"].push(put(new THREE.SphereGeometry(0.32, 8, 6), dx, 2.95, dz));
+    B["cloth"].push(put(new THREE.BoxGeometry(0.86, 1.15, 0.16), dx, 1.85, dz));
+    B["redLacquer"].push(put(ring(0.30, 0.05, 20), dx, 1.95, dz + 0.10));
+    B["redLacquer"].push(put(ring(0.16, 0.04, 16), dx, 1.95, dz + 0.10));
+  }
+
+  /* 무기 걸이 — 창 3 · 검 2 */
+  B["wood"].push(put(new THREE.BoxGeometry(4.2, 0.18, 0.24), -6.8, 2.4, -4.9));
+  B["wood"].push(put(new THREE.CylinderGeometry(0.10, 0.12, 2.2, 6), -8.4, 1.2, -4.9));
+  B["wood"].push(put(new THREE.CylinderGeometry(0.10, 0.12, 2.2, 6), -5.2, 1.2, -4.9));
+  for (let i = 0; i < 3; i++) {
+    B["iron"].push(put(new THREE.CylinderGeometry(0.035, 0.035, 3.0, 5), -8.1 + i * 1.2, 2.6, -4.9, 0, 0, 0.10));
+    B["iron"].push(put(new THREE.ConeGeometry(0.10, 0.42, 5), -8.1 + i * 1.2 + 0.15, 4.15, -4.9));
+  }
+  for (let i = 0; i < 2; i++) {
+    B["gold"].push(put(new THREE.BoxGeometry(0.10, 1.4, 0.04), 6.0 + i * 1.3, 2.5, -4.9));
+    B["bronze"].push(put(new THREE.BoxGeometry(0.52, 0.08, 0.10), 6.0 + i * 1.3, 1.78, -4.9));
+  }
+
+  /* 깃발 · 등롱 */
+  for (const s of [-1, 1]) {
+    B["wood"].push(put(new THREE.CylinderGeometry(0.09, 0.11, 6.4, 6), s * 9.6, 3.2, 5.8));
+    B["cloth"].push(put(new THREE.PlaneGeometry(1.5, 3.0), s * 8.72, 4.4, 5.8, 0, Math.PI / 2, 0));
+    B["gold"].push(put(new THREE.SphereGeometry(0.13, 8, 6), s * 9.6, 6.45, 5.8));
+  }
+  lantern(B, mats, -9.6, 1.3, 5.8, 1.5);
+  lantern(B, mats, 9.6, 1.3, 5.8, 1.5);
+
+  bakeGroup(base, B, mats, true);
+  const l = new THREE.PointLight(0xffd79a, 46, 26, 2);
+  l.position.set(0, 4.4, 0); base.add(l);
+  return 10.2;
+}
+
 const BUILDERS = {
   altar, fountain, cafe, pavilion, atelier, deck: observatory, fire: campfire,
   crystal: crystalGarden, garden, pool, rune: runeCircle, rail: railTerrace,
-  orrery, library, forge, cascade, plaza,
+  orrery, library, forge, cascade, plaza, arena, dojo,
 };
 
 export function buildStructure(kind, base, mats) {

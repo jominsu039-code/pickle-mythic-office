@@ -28,7 +28,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, headless=True,
                               args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
-                                    "--enable-unsafe-swiftshader", "--disable-gpu-sandbox",
+                                    "--enable-unsafe-swiftshader", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--renderer-process-limit=1",
                                     "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=1024"])
         for size in sizes:
             W, H = [int(v) for v in size.split("x")]
@@ -37,7 +37,7 @@ try:
             pg = ctx.new_page()
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
-            pg.goto(f"http://127.0.0.1:{PORT}/?noadapt=1&ui={int(time.time())}", wait_until="load", timeout=120000)
+            pg.goto(f"http://127.0.0.1:{PORT}/?noadapt=1&ui={int(time.time())}", wait_until="domcontentloaded", timeout=120000)
             pg.wait_for_function("window.__sanctum !== undefined", timeout=45000)
             # 말풍선을 강제로 띄우고, 캐릭터를 화면 좌상단 쪽으로 몰아 HUD 와 겹칠 상황을 만든다
             pg.evaluate("""() => {

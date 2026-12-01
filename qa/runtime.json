@@ -1,1 +1,1 @@
-{"chars": 18, "planets": 4, "bridges": 5, "facilities": 16, "terraces": 13, "drawCalls": 181, "triangles": 428694, "textures": 36}
+{"chars": 18, "planets": 7, "bridges": 9, "facilities": 26, "terraces": 22, "drawCalls": 279, "triangles": 669884, "textures": 37, "combatKills": 8, "maxLevel": 3, "levels": {"chairman": 3, "raphael": 2, "sudaeng": 1, "mother": 1, "brother": 1, "pally1": 1, "pally2": 1, "pally3": 1, "pally4": 1, "pally5": 1, "haq1": 1, "haq2": 1, "haq3": 1, "haq4": 1, "cue1": 1, "cue2": 1, "buoy": 1, "keyring": 1}, "playerLv": 3}

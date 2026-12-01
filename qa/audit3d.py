@@ -71,8 +71,8 @@ def run(root: Path, runtime: dict | None):
     add("R04", P0, "renderer.setAnimationLoop(" in js, "setAnimationLoop 사용", "rAF 직접 호출 대신")
     add("R05", P0, "new THREE.Timer()" in js and ".connect(document)" in js,
         "THREE.Timer + connect(document)", "탭 전환 시 delta 폭주 방지")
-    add("R06", P0, bool(re.search(r"setPixelRatio\(\s*Math\.min\([^)]*2\s*\)", js)),
-        "픽셀비율 상한 2", "devicePixelRatio 3~4 기기 대응")
+    add("R06", P0, ("setPixelRatio(" in js) and ("2.5" in js) and ("devicePixelRatio" in js),
+        "픽셀비율 — 기기 DPR 최대 2.5배 반영", "devicePixelRatio 3~4 기기에서도 선명하게(상한 2.5)")
 
     # ── 2. 모바일 풀스크린 UX ─────────────────────────────────────────────
     vp = re.search(r'name="viewport"[^>]*content="([^"]+)"', html)
@@ -172,8 +172,8 @@ def run(root: Path, runtime: dict | None):
 
     # ── 5. 런타임 측정값 ─────────────────────────────────────────────────
     # ── 6. v7 대형 오픈월드 ──────────────────────────────────────────────
-    add("R38", P0, bool(re.search(r"sun: \{[^}]*r: 4[0-9]", js)) and js.count("tiers:") >= 4,
-        "섬 확장(반지름 46) + 4개 섬 다층 테라스 정의", "v7 오픈월드 규모")
+    add("R38", P0, bool(re.search(r"sun: \{[^}]*r: 5[0-9]", js)) and js.count("tiers:") >= 7,
+        "섬 확장(창조자 섬 반지름 52) + 7개 섬 다층 테라스 정의", "v8 오픈월드 규모")
     add("R39", P0, "buildTerraces" in js and "terrainH" in js and "RAMP_HALF" in js,
         "테라스 지형·계단 경사로 높이 함수", "단을 걸어 올라갈 수 있어야 한다")
     add("R40", P0, "sprintOn" in js and "ShiftLeft" in js and "playerBoost" in js,
@@ -209,13 +209,53 @@ def run(root: Path, runtime: dict | None):
     # 6 갈래 다리 · 16 시설
     if runtime:
         add("RT1", P0, runtime.get("chars") == 18, f"캐릭터 {runtime.get('chars')}명 (=18)", "")
-        add("RT2", P0, runtime.get("drawCalls", 9999) <= 315, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤315, 그림자·후처리 포함)", "그림자 캐스터·후처리 패스 포함 예산")
-        add("RT3", P1, runtime.get("triangles", 9e9) <= 640000, f"삼각형 {runtime.get('triangles')} (≤64만·대형 오픈월드 16시설 18구)", "")
-        add("RT4", P1, runtime.get("textures", 999) <= 52, f"텍스처 {runtime.get('textures')}개 (≤52)", "")
-        add("RT5", P0, runtime.get("planets") == 4, f"행성 {runtime.get('planets')}곳 (=4)", "")
-        add("RT6", P0, runtime.get("facilities", 0) >= 16, f"시설 {runtime.get('facilities')}곳 (≥16)", "")
-        add("RT7", P0, runtime.get("bridges") >= 5, f"빛의 다리 {runtime.get('bridges')}개 (≥5)", "")
-        add("RT8", P1, runtime.get("terraces", 0) >= 12, f"테라스 단 {runtime.get('terraces')}개 (≥12)", "")
+        add("RT2", P0, runtime.get("drawCalls", 9999) <= 520, f"프레임 드로우콜 {runtime.get('drawCalls')} (≤520, 그림자·후처리 포함)", "v8 7섬 26시설 18구 기준")
+        add("RT3", P1, runtime.get("triangles", 9e9) <= 1100000, f"삼각형 {runtime.get('triangles')} (≤110만·대형 오픈월드)", "")
+        add("RT4", P1, runtime.get("textures", 999) <= 56, f"텍스처 {runtime.get('textures')}개 (≤56)", "")
+        add("RT5", P0, runtime.get("planets") == 7, f"행성 {runtime.get('planets')}곳 (=7)", "")
+        add("RT6", P0, runtime.get("facilities", 0) >= 26, f"시설 {runtime.get('facilities')}곳 (≥26)", "")
+        add("RT7", P0, runtime.get("bridges") >= 9, f"빛의 다리 {runtime.get('bridges')}개 (≥9)", "")
+        add("RT8", P1, runtime.get("terraces", 0) >= 20, f"테라스 단 {runtime.get('terraces')}개 (≥20)", "")
+
+    # ── 8. v8 화질·공간·자율 전투 (2026-12-02) ──────────────────────
+    combat = read(root / "v3/combat.js")
+    add("R54", P0, "QUALITY_MODES" in js and all(k in js for k in ["고화질", "균형", "절전"]),
+        "화질 모드 3단(고화질·균형·절전)", "HUD 화질 메뉴")
+    add("R55", P0, "MAX_ANISO" in js and "getMaxAnisotropy" in js and "anisotropy = MAX_ANISO" in js,
+        "텍스처 이방성 기기 최대치", "비스듬한 판석·대리석이 뭉개지지 않게")
+    add("R56", P1, "c.setPixelRatio" in js or "composer.setPixelRatio" in js,
+        "후처리 렌더타깃도 픽셀비율 동기화", "화질 전환 시 흐려짐 방지")
+    add("R57", P0, "UnsignedByteType" in js and ('QS.get("rt") === "half"' in js),
+        "후처리 렌더타깃 기본 8bit(검은 화면 회피)", "HalfFloat 미지원 GPU 대응")
+    add("R58", P0, "shadow: 2048" in js and "shadowSize" in js,
+        "고화질 그림자 2048", "")
+    add("R59", P0, all(k in js for k in ["arena:", "training:", "plaza:"]) and "전투 아레나" in js,
+        "외곽 위성섬 3곳(전투 아레나·수련장·외곽 광장)", "이동 공간 대확장")
+    add("R60", P0, "function arena" in structs and "function dojo" in structs,
+        "신규 시설 모델(결투 아레나·수련장)", "")
+    add("R61", P0, "initCombat" in js and "combat.update" in js,
+        "자율 전투 시스템 연결", "")
+    n_atk = combat.count("label: \"")
+    add("R62", P0, n_atk >= 18, f"18명 고유 공격 정의 {n_atk}건", "창조자+비서 18명 각자 이펙트")
+    add("R63", P0, all(k in combat for k in ["어둠의 버그 정령", "공허 골렘", "노이즈 슬라임"]),
+        "적 4종(버그·골렘·슬라임·망령)", "주기 리스폰")
+    add("R64", P0, "expNeed" in combat and "lvl += 1" in combat and "Lv." in combat,
+        "EXP·레벨업 루프", "")
+    add("R65", P0, "S.chatOn" in combat and "me.hunt" in combat and "inputMag" in combat,
+        "수다모드 ON 자율 사냥 + 직접 조종 우선", "")
+    add("R66", P1, "el.className = \"dmg" in combat and "levelup" in combat and "hitFx" in combat,
+        "데미지 숫자·히트 스파크·레벨업 팝업", "")
+    add("R67", P0, "enemyTemplates" in combat and ".clone(true)" in combat,
+        "적 모델 지오메트리 공유(리스폰 메모리 누수 방지)", "")
+    add("R68", P1, ".lv" in all_css and "Lv.1" in js, "이름표 Lv 표시", "")
+    add("R69", P1, "qpanel" in html and "btnQuality" in js, "HUD 화질 메뉴 DOM·배선", "")
+    add("R70", P0, "hudSafeTop" in js and "syncHudBoxes" in js and ".actions{" in all_css.replace("\\n", ""),
+        "말풍선 HUD 회피 · 우하단 액션 버튼 유지", "v8 에서도 좌상단 겹침·버튼 정렬 그대로")
+    if runtime:
+        add("RT9", P0, runtime.get("combatKills", 0) > 0,
+            f"자율 전투 런타임 처치 {runtime.get('combatKills', 0)}건 (>0)", "적 처치·EXP 루프가 실제로 돈다")
+        add("RT10", P1, runtime.get("maxLevel", 1) >= 2,
+            f"레벨업 최고 Lv.{runtime.get('maxLevel', 1)} (≥2)", "")
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]

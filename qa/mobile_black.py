@@ -72,7 +72,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, headless=True,
                               args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
-                                    "--enable-unsafe-swiftshader", "--disable-gpu-sandbox"])
+                                    "--enable-unsafe-swiftshader", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--renderer-process-limit=1"])
         ctx = b.new_context(viewport={"width": W, "height": H}, device_scale_factor=1,
                             is_mobile=True, has_touch=True, locale="ko-KR", user_agent=UA)
         pg = ctx.new_page()

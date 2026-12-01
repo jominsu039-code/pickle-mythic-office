@@ -17,6 +17,7 @@ import { buildArtToy, FIG_SPEC, blobShadowTexture, badgeTexture } from "./figure
 import { makeMaterials, addGardenTree, addRock, addGrassPatch, bakeGroup, rng, put, merge } from "./env.js";
 import { buildStructure } from "./structures.js";
 import { addThrone, addGoldGrove, addHangingLanterns, makeOrbitRing } from "./artdeco.js";
+import { initCombat, ATTACKS } from "./combat.js";
 
 /* ─────────────────────────────────────────── 설정 */
 const CFG = {
@@ -46,24 +47,40 @@ const RANKS = {
    섬마다 다층 테라스(tiers)와 그 단을 잇는 계단/경사로(ramps)를 갖는다. */
 const PLANETS = {
   sun: {
-    name: "창조자 행성", color: 0xe2be6c, ground: 0x6b5326, pos: new THREE.Vector3(0, 0, 0), r: 46,
-    tiers: [{ r: 15.0, y: 4.4 }, { r: 25.0, y: 2.9 }, { r: 36.0, y: 1.4 }, { r: 46.0, y: 0 }],
+    name: "창조자 행성", color: 0xe2be6c, ground: 0x6b5326, pos: new THREE.Vector3(0, 0, 0), r: 52,
+    tiers: [{ r: 15.0, y: 4.4 }, { r: 25.0, y: 2.9 }, { r: 36.0, y: 1.4 }, { r: 52.0, y: 0 }],
     ramps: [0.45, 2.05, 3.62, 5.15],
   },
   knights: {
-    name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x27324d, pos: new THREE.Vector3(-108, 7, -30), r: 34,
-    tiers: [{ r: 9.0, y: 2.0 }, { r: 22.0, y: 1.0 }, { r: 34.0, y: 0 }],
+    name: "4계 기사단 행성", color: 0x8fb8e8, ground: 0x27324d, pos: new THREE.Vector3(-108, 7, -30), r: 38,
+    tiers: [{ r: 9.0, y: 2.0 }, { r: 22.0, y: 1.0 }, { r: 38.0, y: 0 }],
     ramps: [0.95, 2.70, 4.45],
   },
   art: {
-    name: "조형술사 행성", color: 0xf0a3c0, ground: 0x452b4c, pos: new THREE.Vector3(102, 9, -28), r: 30,
-    tiers: [{ r: 14.0, y: 1.8 }, { r: 22.0, y: 0.9 }, { r: 30.0, y: 0 }],
+    name: "조형술사 행성", color: 0xf0a3c0, ground: 0x452b4c, pos: new THREE.Vector3(102, 9, -28), r: 34,
+    tiers: [{ r: 14.0, y: 1.8 }, { r: 22.0, y: 0.9 }, { r: 34.0, y: 0 }],
     ramps: [0.60, 3.30],
   },
   spirit: {
-    name: "정령단 행성", color: 0xa78bfa, ground: 0x2d2752, pos: new THREE.Vector3(4, 42, -162), r: 38,
-    tiers: [{ r: 13.0, y: 2.6 }, { r: 26.0, y: 1.2 }, { r: 38.0, y: 0 }],
+    name: "정령단 행성", color: 0xa78bfa, ground: 0x2d2752, pos: new THREE.Vector3(4, 42, -162), r: 42,
+    tiers: [{ r: 13.0, y: 2.6 }, { r: 26.0, y: 1.2 }, { r: 42.0, y: 0 }],
     ramps: [0.25, 1.95, 3.90, 5.45],
+  },
+  /* v8 — 외곽 위성 섬 3곳 (전투 아레나 · 수련장 · 외곽 광장) */
+  arena: {
+    name: "전투 아레나 행성", color: 0x9a6cff, ground: 0x2a1b3d, pos: new THREE.Vector3(0, 10, 124), r: 30,
+    tiers: [{ r: 11.0, y: 1.8 }, { r: 20.0, y: 0.9 }, { r: 30.0, y: 0 }],
+    ramps: [0.90, 2.90, 4.90],
+  },
+  training: {
+    name: "수련장 행성", color: 0x7ee0c8, ground: 0x1e3a36, pos: new THREE.Vector3(126, 4, 66), r: 26,
+    tiers: [{ r: 9.0, y: 1.6 }, { r: 17.0, y: 0.8 }, { r: 26.0, y: 0 }],
+    ramps: [1.40, 3.90],
+  },
+  plaza: {
+    name: "외곽 광장 행성", color: 0xf0c98a, ground: 0x4a3a24, pos: new THREE.Vector3(-130, 2, 56), r: 24,
+    tiers: [{ r: 8.0, y: 1.4 }, { r: 16.0, y: 0.7 }, { r: 24.0, y: 0 }],
+    ramps: [2.20, 5.00],
   },
 };
 
@@ -74,23 +91,39 @@ const FACILITIES = {
     { id: "fountain", name: "별빛 분수대", kind: "fountain", x: -29, z: 4, scale: 1.55 },
     { id: "garden", name: "빛의 정원", kind: "garden", x: 28, z: 6, scale: 1.5 },
     { id: "cascade", name: "수정 폭포 광장", kind: "cascade", x: 24, z: -22 },
+    { id: "walk", name: "별빛 산책 정자", kind: "pavilion", x: -33, z: 30, scale: 1.25 },
   ],
   knights: [
     { id: "cafe", name: "별빛 테라스 카페", kind: "cafe", x: 14, z: -6, scale: 1.5 },
     { id: "pavilion", name: "달빛 누각", kind: "pavilion", x: -16, z: -6, scale: 1.6 },
     { id: "pool", name: "별못", kind: "pool", x: -9, z: 18, scale: 1.5 },
     { id: "forge", name: "아티팩트 대장간", kind: "forge", x: 16, z: 15 },
+    { id: "lookout", name: "기사단 망대", kind: "deck", x: 2, z: -26, scale: 1.3 },
   ],
   art: [
     { id: "atelier", name: "크리스탈 아틀리에", kind: "atelier", x: 0, z: 0, scale: 1.5 },
     { id: "library", name: "대도서관 아카이브", kind: "library", x: 16, z: -10 },
-    { id: "crystal", name: "수정 정원", kind: "crystal", x: 12, z: 12, scale: 1.5 },
+    { id: "crystal", name: "수정 정원", kind: "crystal", x: 15, z: 14, scale: 1.5 },
   ],
   spirit: [
     { id: "orrery", name: "회전 혼천의 천문대", kind: "orrery", x: 0, z: -4 },
     { id: "fire", name: "모닥불 카페테리아", kind: "fire", x: 16, z: 10, scale: 1.7 },
-    { id: "rune", name: "성좌 룬", kind: "rune", x: 14, z: -14, scale: 1.6 },
-    { id: "rail", name: "별빛 난간", kind: "rail", x: -16, z: 12, scale: 1.6 },
+    { id: "rune", name: "성좌 룬", kind: "rune", x: 18, z: -18, scale: 1.6 },
+    { id: "rail", name: "별빛 난간", kind: "rail", x: -18, z: 14, scale: 1.6 },
+  ],
+  arena: [
+    { id: "ring", name: "결투 아레나", kind: "arena", x: 0, z: 0, scale: 1.15 },
+    { id: "gate", name: "관전자 문", kind: "pavilion", x: 0, z: -25, scale: 1.15 },
+    { id: "braziers", name: "횃불 성벽", kind: "fire", x: 20, z: 14, scale: 1.4 },
+  ],
+  training: [
+    { id: "dojo", name: "별빛 수련장", kind: "dojo", x: -4, z: 2, scale: 1.35 },
+    { id: "spring", name: "회복의 샘", kind: "pool", x: 14, z: 13, scale: 1.2 },
+    { id: "shards", name: "수정 훈련석", kind: "crystal", x: -14, z: 13, scale: 1.1 },
+  ],
+  plaza: [
+    { id: "market", name: "외곽 별빛 광장", kind: "plaza", x: 0, z: 0, scale: 1.45 },
+    { id: "grove", name: "위성 정원", kind: "garden", x: -14, z: -12, scale: 1.3 },
   ],
 };
 
@@ -182,10 +215,10 @@ const AGENTS = [
   { id: "sudaeng", name: "수댕", owner: "박준아", role: "4계 수호기사", rank: 2, group: "core", fig: "sudaeng", planet: "knights", status: "working" },
   { id: "mother", name: "어머님 비서", owner: "양경숙", role: "4계 수호기사", rank: 2, group: "core", fig: "mother", planet: "knights", status: "working" },
   { id: "brother", name: "형님 비서", owner: "조민석", role: "4계 수호기사", rank: 2, group: "core", fig: "brother", planet: "knights", status: "working" },
-  ...[1, 2, 3, 4, 5].map((n) => ({ id: "pally" + n, name: "Pally " + n + "호", owner: "외부", role: "조형술사", rank: 3, group: "pally", fig: "pally", inst: n, planet: "art", status: "waiting" })),
-  ...[1, 2, 3, 4].map((n) => ({ id: "haq" + n, name: "하크 " + n + "호", owner: "외부", role: "정령단 · 리서치", rank: 4, group: "haq", fig: "haq", inst: n, planet: "spirit", status: "waiting" })),
-  ...[1, 2].map((n) => ({ id: "cue" + n, name: "Cue " + n + "호", owner: "외부", role: "정령단 · 일정", rank: 4, group: "cue", fig: "cue", inst: n, planet: "spirit", status: "waiting" })),
-  { id: "buoy", name: "부이 AI", owner: "외부", role: "정령단 · 대화", rank: 4, group: "misc", fig: "buoy", planet: "spirit", status: "waiting" },
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: "pally" + n, name: "Pally " + n + "호", owner: "외부", role: "조형술사", rank: 3, group: "pally", fig: "pally", inst: n, planet: n === 5 ? "arena" : "art", status: "waiting" })),
+  ...[1, 2, 3, 4].map((n) => ({ id: "haq" + n, name: "하크 " + n + "호", owner: "외부", role: "정령단 · 리서치", rank: 4, group: "haq", fig: "haq", inst: n, planet: n === 4 ? "training" : "spirit", status: "waiting" })),
+  ...[1, 2].map((n) => ({ id: "cue" + n, name: "Cue " + n + "호", owner: "외부", role: "정령단 · 일정", rank: 4, group: "cue", fig: "cue", inst: n, planet: n === 2 ? "plaza" : "spirit", status: "waiting" })),
+  { id: "buoy", name: "부이 AI", owner: "외부", role: "정령단 · 대화", rank: 4, group: "misc", fig: "buoy", planet: "plaza", status: "waiting" },
   { id: "keyring", name: "키링 AI", owner: "외부", role: "정령단 · 알림", rank: 4, group: "misc", fig: "keyring", planet: "spirit", status: "waiting" },
 ];
 
@@ -370,9 +403,11 @@ const APP_UA = /CreatorSanctumApp/.test(navigator.userAgent);
 const QS = new URLSearchParams(location.search);
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const NO_ADAPT = QS.has("noadapt");   // QA 캡처용: 자동 화질 조정 끔
+const SNAP_KEEP = QS.has("snap");     // QA 캡처용: 마지막 프레임을 캔버스에 보존
 
 const STAGES = ["최고 화질", "표준(블룸 끔)", "가벼움(직접 렌더)", "안전 모드"];
 const diag = {
+  aniso: 4,
   stage: QS.get("lite") === "1" ? 2 : 0,   // 0 최고 · 1 블룸 끔 · 2 직접 렌더 · 3 안전
   reasons: [], lost: 0, restored: 0, drawn: 0,
   blackProbes: 0, okDraw: false, fps: 0, gpu: "",
@@ -412,7 +447,7 @@ function createRenderer() {
     antialias: diag.stage === 0,
     powerPreference: diag.stage === 0 ? "high-performance" : "default",
     // WebView 는 프레임버퍼를 합성하는 순간 검게 나오는 사례가 있어 앱에서는 보존 버퍼를 쓴다.
-    preserveDrawingBuffer: APP_UA,
+    preserveDrawingBuffer: APP_UA || SNAP_KEEP,
     failIfMajorPerformanceCaveat: false,
     alpha: false,
     stencil: false,
@@ -437,7 +472,47 @@ try {
     + " · Play 스토어에서 Android System WebView·Chrome 업데이트 후 다시 열어 주세요.", "err", true);
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, APP_UA ? 1.5 : 2));
+
+/* ─────────────────────────────────────────── 화질 (v8.0)
+   v1.3.1 APK 는 앱(WebView)에서 픽셀비율을 1.5 로 잘라 두어 폰의 실제 해상도보다
+   낮게 그린 뒤 늘려 보여 줬다 → 글자·얼굴·판석이 뭉개져 보였다.
+   v8 은 기기의 devicePixelRatio 를 최대 2.5배까지 그대로 반영하고,
+   HUD '화질' 메뉴에서 고화질(2.5×) · 균형(1.75×) · 절전(1.0×) 을 고를 수 있다.
+   검은 화면 자동 복구(applyStage 강등)는 그대로 살아 있다 — 강등은 화질 '모드'가
+   아니라 안전 단계(stage)로만 내려가고, 사용자가 고른 모드는 유지된다. */
+let composer = null;
+let bloomPass = null;
+const QUALITY_MODES = {
+  high: { label: "고화질", cap: 2.5, shadow: 2048, bloom: true, bloomScale: 0.85, aa: true },
+  balanced: { label: "균형", cap: 1.75, shadow: 1536, bloom: true, bloomScale: 0.7, aa: true },
+  saver: { label: "절전", cap: 1.0, shadow: 1024, bloom: false, bloomScale: 0.55, aa: false },
+};
+const QUAL = { mode: "high", stage: 0, fixed: false };
+try {
+  const q = localStorage.getItem("sanctum.quality");
+  if (q && QUALITY_MODES[q]) QUAL.mode = q;
+} catch { /* 사생활 보호 모드 등 */ }
+const MAX_ANISO = (() => { try { return renderer.capabilities.getMaxAnisotropy() || 4; } catch { return 4; } })();
+diag.aniso = MAX_ANISO;
+
+/* 현재 모드·안전 단계에서 허용되는 픽셀비율 상한 */
+function pixelCap() {
+  const m = QUALITY_MODES[QUAL.mode];
+  if (QUAL.stage >= 3) return Math.min(m.cap, 0.85);
+  if (QUAL.stage === 2) return Math.min(m.cap, 1.0);
+  if (QUAL.stage === 1) return Math.min(m.cap, 1.75);
+  return m.cap;
+}
+function applyPixelRatio() {
+  const want = Math.min(devicePixelRatio || 1, pixelCap());
+  const pr = Math.max(0.75, want);
+  renderer.setPixelRatio(pr);
+  if (composer) {
+    try { composer.setPixelRatio(pr); } catch { /* 구버전 */ }
+  }
+  return pr;
+}
+QUAL.dpr = applyPixelRatio();
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
@@ -494,6 +569,8 @@ key.shadow.bias = -0.0009;
 key.shadow.normalBias = 0.55;
 scene.add(key);
 scene.add(key.target);
+/* 그림자 해상도 — 화질 모드에 맞춘다 (고화질 2048: 폰에서도 또렷하게) */
+key.shadow.mapSize.set(QUALITY_MODES[QUAL.mode].shadow, QUALITY_MODES[QUAL.mode].shadow);
 const rim = new THREE.DirectionalLight(0x9d84ff, 2.0);
 rim.position.set(-46, 30, -54);
 scene.add(rim);
@@ -510,8 +587,6 @@ scene.add(islandGlow);
 /* ─────────────────────────────────────────── 후처리 · 화질 단계
    EffectComposer 는 기본으로 HalfFloat 렌더타깃을 쓴다. 그 확장이 없는 GPU 에서는
    프레임버퍼가 incomplete 가 되어 화면이 통째로 검게 나온다 → 지원 여부를 보고 타입을 고른다. */
-let composer = null;
-let bloomPass = null;
 
 function halfFloatOK() {
   try {
@@ -527,16 +602,25 @@ function buildComposer() {
   if (diag.stage >= 2) return null;
   try {
     const pr = renderer.getPixelRatio() || 1;
+    /* HalfFloat 는 일부 WebView GPU 에서 '확장은 있는데 프레임버퍼가 검게' 나온다
+       (SwiftShader·일부 Mali 에서 실측). v8 은 기본을 8bit(UnsignedByte) 로 두어
+       어떤 GPU 에서도 화면이 나오게 하고, 필요하면 ?rt=half 로만 시험한다. */
+    const useHalf = QS.get("rt") === "half" && halfFloatOK();
     const rt = new THREE.WebGLRenderTarget(
       Math.max(1, Math.floor(innerWidth * pr)), Math.max(1, Math.floor(innerHeight * pr)),
-      { type: halfFloatOK() ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false }
+      { type: useHalf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false }
     );
     const c = new EffectComposer(renderer, rt);
     c.addPass(new RenderPass(scene, camera));
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(MOBILE ? innerWidth / 2 : innerWidth, MOBILE ? innerHeight / 2 : innerHeight), MOBILE ? 0.5 : 0.52, 0.45, 0.86);
-    bloomPass.enabled = diag.stage === 0;
+    /* 블룸 — v8 은 반경을 줄이고 켜는 픽셀을 올려 '번짐'보다 '광채'에 가깝게 (선명도 유지) */
+    const mode = QUALITY_MODES[QUAL.mode];
+    const bs = MOBILE ? Math.min(1, mode.bloomScale) : 1;
+    const strength = MOBILE ? 0.38 : 0.42;
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), strength, 0.32, 0.90);
+    bloomPass.enabled = diag.stage === 0 && mode.bloom;
     c.addPass(bloomPass);
     c.addPass(new OutputPass());
+    c.setPixelRatio(pr);
     c.setSize(innerWidth, innerHeight);
     composer = c;
     return c;
@@ -566,16 +650,20 @@ function applyStage(n, why) {
   const changed = !__stageInit || next !== diag.stage;
   __stageInit = true;
   diag.stage = next;
+  QUAL.stage = next;
   if (why && changed) {
     if (diag.reasons[diag.reasons.length - 1] !== why) diag.reasons.push(why);
     reportNative("화질 " + next + "(" + STAGES[next] + ")로 전환: " + why);
   }
-  const cap = next === 0 ? (APP_UA ? 1.5 : 2) : 1;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap));
+  const mode = QUALITY_MODES[QUAL.mode];
+  QUAL.dpr = applyPixelRatio();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = next < 2;
+  const hadShadows = renderer.shadowMap.enabled;
+  /* 그림자를 끄면 모든 재질을 다시 컴파일해야 해서(수십 초) 단계 2에서는 유지하고 해상도만 낮춘다 */
+  renderer.shadowMap.enabled = next < 3;
+  const shadowChanged = hadShadows !== renderer.shadowMap.enabled;
   if (key) {
-    const s = next < 2 ? (MOBILE ? 1024 : 2048) : 512;
+    const s = next >= 2 ? 1024 : mode.shadow;
     if (key.shadow.mapSize.x !== s) {
       key.shadow.mapSize.set(s, s);
       try { if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } } catch { /* */ }
@@ -584,13 +672,26 @@ function applyStage(n, why) {
   if (next >= 2) { if (composer) buildComposer(); }        // buildComposer 가 정리하고 null 을 돌려준다
   else {
     if (!composer) buildComposer();
-    if (bloomPass) bloomPass.enabled = next === 0;
-    if (composer) composer.setSize(innerWidth, innerHeight);
+    if (bloomPass) bloomPass.enabled = next === 0 && mode.bloom;
+    if (composer) { try { composer.setPixelRatio(QUAL.dpr); } catch { /* */ } composer.setSize(innerWidth, innerHeight); }
   }
-  refreshMaterials();
+  /* 그림자 on/off 가 바뀔 때만 셰이더를 다시 컴파일한다 (모든 재질 needsUpdate 는 수십 초 걸린다) */
+  if (shadowChanged) refreshMaterials();
   if (changed && next > 0) {
     showDiag(`3D 화면을 그리지 못해 ${STAGES[next]} 모드로 자동 전환했습니다` + (why ? ` · ${why}` : ""), "info");
   }
+}
+
+/* 사용자가 고른 화질 모드 — 안전 단계를 풀고 그 모드로 다시 그린다 */
+function applyQuality(mode, why = "사용자 선택") {
+  if (!QUALITY_MODES[mode]) return QUAL.mode;
+  QUAL.mode = mode;
+  try { localStorage.setItem("sanctum.quality", mode); } catch { /* */ }
+  __stageInit = false;
+  applyStage(0, `${why}: ${QUALITY_MODES[mode].label}`);
+  resetSelfCheck();
+  reportNative(`화질 모드 ${mode} · dpr ${QUAL.dpr.toFixed(2)} · 그림자 ${QUALITY_MODES[mode].shadow}`);
+  return QUAL.mode;
 }
 
 /* 실제 렌더 — 후처리가 터지면 그 자리에서 직접 렌더로 넘어간다 */
@@ -754,7 +855,8 @@ const streakList = [];
   const tl = new THREE.TextureLoader();
   tl.load(SKY_URL, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = MAX_ANISO;      // 비스듬히 본 하늘도 뭉개지지 않게
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     domeMat.map = tex;
     domeMat.needsUpdate = true;
   }, undefined, () => { /* 실패해도 별·천체는 그대로 보인다 */ });
@@ -1009,8 +1111,28 @@ const M = {
 };
 if ("environmentIntensity" in scene) scene.environmentIntensity = 0.5;
 
-const glowCache = new Map();
-const glow = (hex, i = 1.6, op = 1) => {
+/* ── 텍스처 이방성 최대치 (v8 화질) — 판석·대리석을 비스듬히 봐도 노멀·결이 뭉개지지 않는다 */
+const anisoSeen = new Set();
+function boostAniso(mat) {
+  if (!mat) return;
+  for (const k of ["map", "normalMap", "roughnessMap", "aoMap", "metalnessMap", "emissiveMap", "alphaMap"]) {
+    const t = mat[k];
+    if (!t || !t.isTexture || anisoSeen.has(t.uuid)) continue;
+    anisoSeen.add(t.uuid);
+    t.anisotropy = MAX_ANISO;
+    t.needsUpdate = true;
+  }
+}
+function boostSceneAniso() {
+  for (const v of Object.values(MATS)) if (v && v.isMaterial) boostAniso(v);
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m) return;
+    for (const mat of (Array.isArray(m) ? m : [m])) boostAniso(mat);
+  });
+}
+
+const glowCache = new Map();const glow = (hex, i = 1.6, op = 1) => {
   const k = `${hex}|${i}|${op}`;
   if (!glowCache.has(k)) {
     glowCache.set(k, new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.35, metalness: 0.3, transparent: op < 1, opacity: op, envMapIntensity: 1.1 }));
@@ -1237,8 +1359,8 @@ function scatterProps(key_, def, g) {
 
 /* ─────────────────────────────────────────── 시설 */
 const facilityWorld = new Map();
-const PLANET_COLORS = { sun: 0xe2be6c, knights: 0x8fb8e8, art: 0xf0a3c0, spirit: 0xa78bfa };
-const FOLIAGE = { sun: 0x6f8a3f, knights: 0x5a7d9c, art: 0xc98fb0, spirit: 0x7d6fb8 };
+const PLANET_COLORS = { sun: 0xe2be6c, knights: 0x8fb8e8, art: 0xf0a3c0, spirit: 0xa78bfa, arena: 0x9a6cff, training: 0x7ee0c8, plaza: 0xf0c98a };
+const FOLIAGE = { sun: 0x6f8a3f, knights: 0x5a7d9c, art: 0xc98fb0, spirit: 0x7d6fb8, arena: 0x6a4f8f, training: 0x4f8f7d, plaza: 0x8f7a4f };
 
 function spotsAround(cx, cz, radius, n = 4, jitter = 0.7) {
   const out = [];
@@ -1334,8 +1456,8 @@ function decorateIslands() {
   addHangingLanterns(b, MATS, sun, { seed: 512, n: 22 });
   bakeGroup(sunG, b, MATS, true);
 
-  /* 좌·우·위 섬 — 등불 + (기사단 섬은 금빛 정원 일부) */
-  for (const k of ["knights", "art", "spirit"]) {
+  /* 좌·우·위·외곽 섬 — 등불 + 정원 */
+  for (const k of ["knights", "art", "spirit", "arena", "training", "plaza"]) {
     const def = PLANETS[k], g = planetObjs.get(k), bb = {};
     const av = FACILITIES[k].map((f) => [f.x, f.z, 4.8 * (f.scale ?? 1)]);
     if (k === "knights") addGoldGrove(bb, MATS, def, { seed: 311, count: 12, avoid: av, hedgeR: def.r * 0.52, hedgeN: 22, hedgeGap: 0.32, heightAt: (x, z) => terrainAt(def, x, z) });
@@ -1585,12 +1707,16 @@ function makeBridge(pa, pb, lift) {
   bridges.push(rec);
   return rec;
 }
-/* 다섯 갈래 황금 아치 다리 — 군도를 한 바퀴 도는 순환로 + 중앙 대로 */
+/* v8 — 황금 아치 다리 9개: 4섬 순환로 + 중앙 대로 + 외곽 위성섬으로 뻗는 길 */
 makeBridge("sun", "knights", 7.0);
 makeBridge("sun", "art", 6.6);
 makeBridge("knights", "spirit", 8.0);
 makeBridge("art", "spirit", 7.6);
 makeBridge("sun", "spirit", 10.5);
+makeBridge("sun", "arena", 8.4);
+makeBridge("art", "training", 6.2);
+makeBridge("knights", "plaza", 5.6);
+makeBridge("arena", "training", 9.2);
 
 /* 네 다리의 조각을 한 번에 병합 — 드로우콜 절약 */
 (function bakeBridges() {
@@ -1695,6 +1821,23 @@ function spawnChar(def, isPlayer = false) {
 // 플레이어(회장) + 17명 NPC
 spawnChar(ME, true);
 for (const a of AGENTS) spawnChar(a, false);
+
+/* 전투 스탯 — 계급이 높을수록 기본 공격이 세고, 레벨업으로 더 강해진다 */
+for (const rec of chars.values()) {
+  const base = [34, 30, 27, 24, 22][rec.def.rank] ?? 22;
+  rec.lvl = 1; rec.exp = 0; rec.hpMax = 100; rec.hp = 100;
+  rec.atk = base + (rec.isPlayer ? 4 : 0);
+  rec.hunt = false; rec.huntPath = null;
+}
+
+/* 자율 전투 시스템 (v8) — 18명 고유 공격 · 적 4종 · EXP·레벨업 */
+const combat = initCombat({
+  scene, camera, chars, S, ME,
+  groundAt, project, PLANETS, FACILITIES, terrainAt,
+  route: planRoute,
+  toast,
+  inputMag: () => { const i = moveInput(); return Math.hypot(i.x, i.y); },
+});
 
 /* ─────────────────────────────────────────── 입력 */
 const keys = new Set();
@@ -1818,6 +1961,9 @@ const ZONE_TEXT = {
   knights: ["4계 기사단 행성", "별빛 카페 · 달빛 누각 · 아티팩트 대장간"],
   art: ["조형술사 행성", "크리스탈 아틀리에 · 대도서관 아카이브"],
   spirit: ["정령단 행성", "회전 혼천의 천문대 · 모닥불 카페테리아"],
+  arena: ["전투 아레나 행성", "결투 아레나 · 관전자 광장 · 횃불 성벽"],
+  training: ["수련장 행성", "별빛 수련장 · 회복의 샘 · 수정 훈련석"],
+  plaza: ["외곽 광장 행성", "외곽 별빛 광장 · 위성 정원"],
 };
 let curPlanet = null;
 let zoneTimer = null;
@@ -2031,9 +2177,14 @@ function buildOverlays() {
     bubEls.set(a.id, b);
     const t = document.createElement("div");
     t.className = "nametag";
+    t.dataset.st = a.status || "waiting";
+    t.dataset.id = a.id;
     t.appendChild(el2("i", "stdot"));
     t.appendChild(document.createTextNode(a.name));
-    t.dataset.st = a.status || "waiting";
+    t.appendChild(el2("span", "lv", "Lv.1"));
+    const hb = el2("i", "hpbar");
+    hb.appendChild(el2("s"));
+    t.appendChild(hb);
     labelWrap.appendChild(t);
     tagEls.set(a.id, t);
   }
@@ -2088,7 +2239,10 @@ function updateOverlays() {
     const b = bubEls.get(id);
     const showB = b && b.dataset.show === "1";
     const t = tagEls.get(id);
-    const showT = t && (t.classList.contains("want") || id === S.selected || id === S.near);
+    /* 수다모드(자율 전투) 중에는 가까운 구성원의 Lv·체력 이름표를 보여 준다 */
+    const distMe = Math.hypot(rec.pos.x - (chars.get(ME.id)?.pos.x || 0), rec.pos.z - (chars.get(ME.id)?.pos.z || 0));
+    const near = S.chatOn && distMe < 42;
+    const showT = t && (id === S.selected || id === S.near || t.classList.contains("want") || near);
     if (!showB && !showT) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
     const p = project(new THREE.Vector3(rec.pos.x, rec.root.position.y + rec.h * 1.02, rec.pos.z));
     if (!p) { if (b) b.classList.remove("on"); if (t) t.classList.remove("on"); continue; }
@@ -2489,7 +2643,9 @@ function animate() {
 
   updatePlayer(dt);
   const now = Date.now();
-  if (!S.frozen) for (const rec of chars.values()) if (!rec.isPlayer) updateNPC(rec, dt, now);
+  if (!S.frozen) for (const rec of chars.values()) if (!rec.isPlayer && !rec.hunt && !rec.down) updateNPC(rec, dt, now);
+  /* 자율 전투 — 조이스틱을 놓은 창조자·17명 비서의 사냥·레벨업 */
+  if (!S.frozen) combat.update(dt, t, now);
 
   // 걷기 위상 · 점프
   const me = chars.get(ME.id);
@@ -2600,9 +2756,9 @@ function onViewportChange() {
   const changed = w !== __lastW || h !== __lastH;
   __lastW = w; __lastH = h;
   const d = fitFov();
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, diag.stage === 0 ? (APP_UA ? 1.5 : 2) : 1));
+  applyPixelRatio();
   renderer.setSize(w, h);
-  if (composer) composer.setSize(w, h);
+  if (composer) { try { composer.setPixelRatio(QUAL.dpr); } catch { /* */ } composer.setSize(w, h); }
   syncHudBoxes();
   if (!cam.userZoomed) { cam.pitch = d.pitch; cam.dist = d.dist; }
   // 실제로 화면 크기가 바뀐 회전·리사이즈에서만 조이스틱을 놓는다(중간에 입력이 끊기지 않게).
@@ -2639,6 +2795,47 @@ $("#chatMode").addEventListener("click", () => {
   renderBubbleState(); renderHUD();
 });
 let chatTimer = null;
+
+/* 화질 메뉴 (v8) — 고화질·균형·절전 */
+function renderQuality() {
+  const m = QUALITY_MODES[QUAL.mode];
+  const now = $("#qNow"); if (now) now.textContent = m.label + (diag.stage > 0 ? ` (자동 ${STAGES[diag.stage]})` : "");
+  $$("#qPanel button").forEach((b) => b.classList.toggle("on", b.dataset.q === QUAL.mode));
+  const info = $("#qInfo");
+  if (info) {
+    const real = (window.devicePixelRatio || 1).toFixed(1);
+    info.textContent = "";
+    info.appendChild(document.createTextNode(`기기 픽셀비율 ${real}× · 지금 ${(QUAL.dpr || 1).toFixed(2)}×`));
+  }
+  const btn = $("#btnQuality");
+  if (btn) btn.classList.toggle("on", QUAL.mode === "high" && diag.stage === 0);
+}
+function setQualityPanel(open) {
+  const p = $("#qPanel");
+  if (!p) return;
+  p.hidden = !open;
+  $("#btnQuality")?.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) renderQuality();
+}
+$("#btnQuality")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setQualityPanel($("#qPanel")?.hidden !== false);
+});
+$("#qPanel")?.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-q]");
+  if (!b) return;
+  applyQuality(b.dataset.q);
+  renderQuality();
+  renderHUD();
+  toast(`화질을 ‘${QUALITY_MODES[QUAL.mode].label}’로 바꿨어요 · ${(QUAL.dpr || 1).toFixed(2)}×`);
+  setQualityPanel(false);
+});
+addEventListener("pointerdown", (e) => {
+  const p = $("#qPanel");
+  if (!p || p.hidden) return;
+  if (e.target.closest("#qPanel") || e.target.closest("#btnQuality")) return;
+  setQualityPanel(false);
+});
 
 $("#drList").addEventListener("click", (e) => {
   const btn = e.target.closest(".dr-item");
@@ -2689,6 +2886,10 @@ $("#shText").addEventListener("input", (e) => { $("#shCount").textContent = `${e
 /* ─────────────────────────────────────────── 시작 */
 async function boot() {
   renderHUD();
+  boostSceneAniso();
+  applyQuality(QUAL.mode, "시작 화질");
+  if (QS.get("lite") === "1") applyStage(2, "lite 쿼리");
+  renderQuality();
   /* 첫 프레임부터 제대로 보이게 카메라를 제자리에 놓는다(UserData (0,0,0) 에서 날아오면 제단 속이 검게 보인다) */
   try {
     const me0 = chars.get(ME.id);
@@ -2716,16 +2917,19 @@ boot();
 /* 디버그용 (검증 하네스가 읽습니다) */
 window.__sanctum = {
   chars, S, camera, cam, renderer, scene, THREE, dbg: __dbg, joy, bloomPass, composer, SPINNERS,
-  PLANETS, FACILITIES, facilityWorld,
+  PLANETS, FACILITIES, facilityWorld, combat, ATTACKS,
   /* 화질·진단(검은 화면 자가 복구) 상태 */
   quality: () => ({
-    stage: diag.stage, name: STAGES[diag.stage], app: APP_UA, mobile: MOBILE,
-    dpr: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+    stage: diag.stage, name: STAGES[diag.stage], mode: QUAL.mode, modeLabel: QUALITY_MODES[QUAL.mode].label,
+    app: APP_UA, mobile: MOBILE, aniso: MAX_ANISO,
+    dpr: renderer.getPixelRatio(), deviceDpr: window.devicePixelRatio || 1,
+    shadows: renderer.shadowMap.enabled, shadowSize: key ? key.shadow.mapSize.x : 0,
     composer: !!composer, bloom: !!(bloomPass && bloomPass.enabled),
     lost: diag.lost, restored: diag.restored, drawn: diag.drawn,
     okDraw: diag.okDraw, fps: diag.fps, gpu: diag.gpu, webgl: diag.webgl,
     reasons: diag.reasons.slice(-4),
   }),
+  setQualityMode: (m) => { applyQuality(m); return QUAL.mode; },
   diag: () => ({ ...diag, reasons: diag.reasons.slice(-6) }),
   setQuality: (n, why = "직접 지정") => { applyStage(n, why); return diag.stage; },
   probe: () => ({ black: canvasIsBlack(), stage: diag.stage }),
@@ -2735,6 +2939,33 @@ window.__sanctum = {
   step: (n = 60, dt = 1 / 60) => { for (let i = 0; i < n; i++) updatePlayer(dt); return { x: +chars.get(ME.id).pos.x.toFixed(2), z: +chars.get(ME.id).pos.z.toFixed(2) }; },
   freeze: (v) => { S.frozen = !!v; },
   stop: () => { renderer.setAnimationLoop(null); renderer.render(scene, camera); },
+  /* QA — 카메라를 플레이어 뒤 기본 자리로 즉시 옮긴다 (lerp 기다리지 않음) */
+  snapCam: () => {
+    const me = chars.get(ME.id);
+    if (!me) return null;
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    camera.position.set(me.pos.x + Math.sin(cam.yaw) * cp * cam.dist, me.pos.y + 2.9 + sp * cam.dist, me.pos.z + Math.cos(cam.yaw) * cp * cam.dist);
+    camera.lookAt(me.pos.x, me.pos.y + 2.9, me.pos.z);
+    return { x: +me.pos.x.toFixed(1), y: +me.pos.y.toFixed(1), z: +me.pos.z.toFixed(1) };
+  },
+  /* QA — 캐릭터 메시를 현재 pos 에 맞춰 즉시 배치 (애니메이션 루프가 멈춰 있어도) */
+  refresh: () => { for (const rec of chars.values()) placeSprite(rec, 1.0); return chars.size; },
+  /* QA — 지정한 위치·시선으로 카메라를 고정한다 (구도 캡처용) */
+  setCam: (px, py, pz, tx, ty, tz) => {
+    camera.position.set(px, py, pz);
+    camera.lookAt(tx, ty, tz);
+    camera.updateMatrixWorld();
+    return { cam: camera.position.toArray().map((v) => +v.toFixed(1)) };
+  },
+  /* QA — 한 프레임 정확한 드로우콜·삼각형 수 */
+  drawInfo: () => { renderer.info.reset(); drawScene(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures }; },
+  /* QA 캡처용 — 루프를 멈추고 현재 화질 경로(후처리 포함)로 한 프레임 그린다 */
+  snap: () => {
+    renderer.setAnimationLoop(null);
+    drawScene();
+    try { renderer.getContext().finish(); } catch { /* */ }   // 캡처 전에 GPU 명령을 끝까지 흘려보낸다
+    return { stage: diag.stage, dpr: renderer.getPixelRatio() };
+  },
   start: () => { renderer.setAnimationLoop(animate); },
   stats: () => ({
     chars: chars.size,
