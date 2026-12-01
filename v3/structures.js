@@ -221,6 +221,9 @@ function fountain(base, mats) {
   const upper = new THREE.Mesh(new THREE.CircleGeometry(1.18, 28), mats.water.clone());
   upper.rotation.x = -Math.PI / 2;
   upper.position.y = 1.86;
+  upper.material.envMapIntensity = 0.2;
+  upper.material.color = new THREE.Color(0x083f3a);
+  upper.material.clearcoat = 0.3;
   upper.userData.dynamic = true;
   base.add(upper);
   // 꼭대기 황금 별 (레퍼런스의 별 조형물)
@@ -243,9 +246,10 @@ function fountain(base, mats) {
   water.material.normalScale = new THREE.Vector2(0.35, 0.35);
   water.material.emissive = new THREE.Color(0x0a5a50);
   water.material.emissiveIntensity = 0.75;
-  water.material.envMapIntensity = 0.25;
-  water.material.roughness = 0.22;
-  water.material.color = new THREE.Color(0x0b4a44);
+  water.material.envMapIntensity = 0.18;
+  water.material.roughness = 0.30;
+  water.material.clearcoat = 0.35;
+  water.material.color = new THREE.Color(0x083f3a);
   water.userData.dynamic = true;
   base.add(water);
   base.userData.water = water;

@@ -318,6 +318,10 @@ warmFill.position.set(0, 26, 0);
 scene.add(warmFill);
 const camLight = new THREE.PointLight(0xffe6c8, 38, 34, 2);
 scene.add(camLight);
+/* 성소 한가운데서 퍼지는 내리쬐는 금빛 — 바닥이 보랏빛으로 죽지 않게 */
+const islandGlow = new THREE.PointLight(0xffb877, 260, 46, 2);
+islandGlow.position.set(0, 13, 2);
+scene.add(islandGlow);
 
 /* ═══════════════════════════════════════════ 우주 (생성형 성운 파노라마 + 천체 + 별 + 유성) ═══ */
 /* 스카이 돔 텍스처는 images 도구로 만든 2:1 성운 파노라마(2048×1024 webp)를
@@ -1877,6 +1881,7 @@ function animate() {
   key.target.position.set(meRec.pos.x, meRec.pos.y, meRec.pos.z);
   key.target.updateMatrixWorld();
   warmFill.position.set(meRec.pos.x, meRec.pos.y + 24, meRec.pos.z);
+  islandGlow.position.set(meRec.pos.x, meRec.pos.y + 13, meRec.pos.z + 2);
 
   composer.render();
 }
