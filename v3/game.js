@@ -707,14 +707,17 @@ function makeBridge(pa, pb, lift) {
     new THREE.MeshBasicMaterial({ color: 0xffd897, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(glowTube);
 
-  // 다리 위 별빛 점
+  // 다리 위 별빛 점 (한 번에 병합해 드로우콜 절감)
+  const dotMat = glow(0xffe6a8, 2.4);
+  const dotGeos = [];
   const n = 16;
   for (let i = 1; i < n; i++) {
     const p = curve.getPoint(i / n);
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), glow(0xffe6a8, 2.4));
-    s.position.copy(p); s.position.y += 0.45;
-    scene.add(s);
+    const s = new THREE.SphereGeometry(0.13, 6, 6);
+    s.translate(p.x, p.y + 0.45, p.z);
+    dotGeos.push(s.toNonIndexed());
   }
+  if (dotGeos.length) scene.add(new THREE.Mesh(mergeGeometries(dotGeos, false), dotMat));
   const samples = [];
   const N = 80;
   for (let i = 0; i <= N; i++) samples.push(curve.getPoint(i / N));
