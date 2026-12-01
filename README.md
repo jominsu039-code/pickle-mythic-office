@@ -66,3 +66,5 @@ GitHub Pages CDN이 에셋을 캐시하므로 CSS/JS를 고칠 때마다 `index.
 - `python3 qa/audit3d.py . --runtime qa/runtime.json` → **43/43 통과 (100점)**
 - 실측: 18구 · 4행성 · 12시설 · 드로우콜 236 · 삼각형 27.9만 · 텍스처 41
 - 캡처: `qa/shot.py`(모바일·데스크톱), `qa/tour.py`(4행성), `qa/portraits.py`(초상화)
+
+> 카메라 기본값은 모바일 28 · 데스크톱 26 거리에서 인물이 화면 1/3을 차지하도록 잡았습니다.

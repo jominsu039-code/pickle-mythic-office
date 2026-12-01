@@ -240,8 +240,8 @@ function camDefaults() {
   const wide = a > 1.9;
   return {
     fov: portrait ? 54 : a < 1.3 ? 50 : wide ? 38 : 44,
-    pitch: portrait ? 0.42 : wide ? 0.36 : 0.42,
-    dist: portrait ? 25 : wide ? 22 : 23,
+    pitch: portrait ? 0.42 : wide ? 0.37 : 0.42,
+    dist: portrait ? 28 : wide ? 26 : 26,
   };
 }
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 1200);
