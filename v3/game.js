@@ -974,12 +974,15 @@ const bridgeParts = { deck: [], gold: [], brass: [], glow: [], star: [] };
 const UP = new THREE.Vector3(0, 1, 0);
 /* 다리 바닥 재질 — 발디딤이 위로 보이도록 사방면 */
 const bridgeWalkMat = (() => {
-  const m = MATS.stone.clone();
-  m.side = THREE.DoubleSide;
-  m.color = new THREE.Color(0xc9a266);
-  m.emissive = new THREE.Color(0x2a1a06);
-  m.emissiveIntensity = 0.35;
-  m.roughness = 0.85;
+  // 하늘 반사(보랏빛)가 발판을 물들이지 않도록 specular 를 낮춘 판석 재질
+  const m = new THREE.MeshPhysicalMaterial({
+    map: MATS.stone.map, normalMap: MATS.stone.normalMap, roughnessMap: MATS.stone.roughnessMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    color: 0xc9a266, roughness: 0.90, metalness: 0.0,
+    specularIntensity: 0.18, envMapIntensity: 0.14,
+    emissive: new THREE.Color(0x2a1a06), emissiveIntensity: 0.45,
+    side: THREE.DoubleSide,
+  });
   return m;
 })();
 
